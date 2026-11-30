@@ -156,7 +156,9 @@ Google's 24 and DV360's 27 (2026-11-25, `docs/ecosistema/cdm/biblioteca/google.m
 `scripts/cdm-desde-validacion.cjs`: the sheet carries an explicit `Pieza`, an `En la pieza` column (in-art texts, an assumption) and a `Textos` column with counts
 («Título (3-15): 30» → `repeticiones`), and its `canal` is `Google Recursos` — one **mixed** channel (`ChannelSpec.mixto`:
 the format decides whether there is a design piece) whose slots a request narrows in length *and* count
-(`textosDelPedido.porPieza`; `soloSiSePide` slots only appear when requested). Nothing in that sheet was validated: the team
+(`textosDelPedido.porPieza`; `soloSiSePide` slots only appear when requested). Search with extensions (2026-11-30): «Anuncio de búsqueda» (channel `Google Ads`, set per row with the sheet's `Canal`
+column) has one placement per extension, and the extensions are `soloSiSePide` slots of `googleAds.ts`, so a line asks
+only for the ones Planning picked. Nothing in that sheet was validated: the team
 validates each placement in the Biblioteca (`Ubicacion.revision` VALIDADA | CON_OBSERVACION with a note, `PUT /cdm/biblioteca/ubicaciones/:id/revision`,
 Planning or admin); a new version inherits the review of every placement that did not change.
 

@@ -67,7 +67,8 @@ const leerCanales = (): Plan[] =>
   listChannels()
     // Meta Ads no se carga desde aquí: sus seis piezas maestras vienen de la planilla de Meta (decisión 18), que
     // les pone el canal al cargarlas (2026-11-23).
-    .filter(spec => spec.id !== 'Meta Ads')
+    // Google Recursos tampoco (2026-11-30): sus piezas vienen de la planilla de Google, y sin esto el script se caía.
+    .filter(spec => spec.id !== 'Meta Ads' && spec.id !== 'Google Recursos')
     .map(spec => {
     const destino = DESTINO[spec.id];
     if (!destino) throw new Error(`El canal «${spec.id}» no tiene medio asignado en DESTINO`);

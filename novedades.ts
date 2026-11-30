@@ -48,6 +48,16 @@ export interface Novedad {
 
 export const NOVEDADES: Novedad[] = [
   {
+    id: 'busqueda-con-extensiones',
+    fecha: '2026-11-30',
+    titulo: 'Búsqueda de Google con sus extensiones',
+    cambios: [
+      'El anuncio de búsqueda en la biblioteca trae sus extensiones como ubicaciones: enlaces de sitio, textos destacados, fragmentos estructurados, precios, promoción, formulario, aviso legal y nombre del negocio.',
+      'Al planear, elige en la línea cuáles lleva: My Voice escribe el anuncio (15 títulos, 4 descripciones y 2 rutas) y solo esas extensiones.',
+      'Las imágenes de búsqueda se producen con las de Performance Max (1:1 y 1,91:1).',
+    ],
+  },
+  {
     id: 'sin-generar-suelto',
     fecha: '2026-11-30',
     titulo: 'Todo el copy se escribe desde Pedidos',

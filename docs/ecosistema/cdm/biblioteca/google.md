@@ -2,8 +2,9 @@
 
 **Fuente:** la planilla de validación de formatos de CDM (`CDM - validacion_formatos_medios.xlsx`, hoja Formatos), exportada a CSV el 2026-11-25.
 
-**Conversión:** `scripts/cdm-desde-validacion.cjs <csv> google|dv360` la convierte en:
-- [google-especificaciones-2026-11-25.json](./google-especificaciones-2026-11-25.json)
+**Conversión:** `scripts/cdm-desde-validacion.cjs <csv> google|dv360 [fecha]` la convierte en:
+- [google-especificaciones-2026-11-30.json](./google-especificaciones-2026-11-30.json), con búsqueda y sus extensiones
+  (la de [2026-11-25](./google-especificaciones-2026-11-25.json) es la que se cargó ese día, sin búsqueda)
 - [dv360-especificaciones-2026-11-25.json](./dv360-especificaciones-2026-11-25.json)
 
 **Carga:** `npm run cdm:importar`; en producción, `deploy/cdm-importar.sh`.
@@ -12,7 +13,8 @@
 
 ## Lo que entra (Gerardo, 2026-11-25)
 
-- **Google:** Performance Max, Demand Gen, YouTube y Display. Búsqueda ya estaba («Anuncio de búsqueda»).
+- **Google:** Performance Max, Demand Gen, YouTube y Display. **Búsqueda con extensiones desde el 2026-11-30** (Gerardo:
+  «sí deben ir»), ver abajo.
 - **DV360:** display, HTML5, rich media, intersticiales, native, video alojado, YouTube y CTV.
 - **Banners:** solo los estándar: 300×250, 336×280, 728×90, 300×600, 320×50, 320×100, 160×600, 970×250, 468×60 y 250×250.
 
@@ -21,6 +23,33 @@
 - los logos: son de la marca, no se producen por campaña;
 - AMPHTML, las medidas de Polonia y las poco usadas;
 - las reservas (masthead, 60 s), lo dinámico y lo autogenerado.
+
+## Búsqueda con extensiones (2026-11-30)
+
+«Anuncio de búsqueda» es una pieza de texto con **una ubicación por extensión**. Planning elige en la línea cuáles lleva
+y My Voice escribe solo esas, con el canal Google Ads. Sin elegir ninguna, la línea pide todas.
+
+| Ubicación | Textos (cuántos · largo) |
+|---|---|
+| Anuncio responsivo | 15 títulos · 30; 4 descripciones · 90; 2 rutas · 15 |
+| Nombre del negocio | 1 · 25 |
+| Enlaces de sitio | 4 textos · 25; 8 descripciones · 35 (dos por enlace) |
+| Textos destacados | 4 · 25 |
+| Fragmentos estructurados | 10 valores · 25 |
+| Precios | 8 encabezados · 25; 8 descripciones · 25 |
+| Promoción | 1 artículo · 20 (descuento y fechas los carga el trafficker) |
+| Formulario de clientes potenciales | título · 30; descripción · 30 |
+| Aviso legal | 1 · 90 |
+
+- **Los largos** son los de la planilla; **cuántos**, lo que recomienda Google. Los textos se nombran en el script y no
+  se leen de la planilla, porque el precio y el formulario también dicen «Descripción» y chocarían con la del anuncio.
+- **Las imágenes de búsqueda** son ubicaciones de «Imagen 1:1» e «Imagen 1,91:1» (recurso de imagen y fondo del
+  formulario): se producen con las de PMax.
+- **No entran:** llamada, ubicación, mensaje, app y calificación (funciones sin texto), la búsqueda dinámica y lo de
+  AI Max y AI Mode (autogenerado), el logo y el anuncio de imagen de Search Partners.
+- **Sin pedido** (el marco de hoy), Google Ads escribe el anuncio de siempre; las extensiones solo salen si se piden.
+- **Límite:** con todas las extensiones, una pieza pide más de 45 textos, lo que el motor manda en una llamada. Mejor
+  repartirlas en dos líneas hasta medirlo.
 
 ## Por pieza a producir (decisión 18), como Meta
 

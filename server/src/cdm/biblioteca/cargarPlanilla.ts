@@ -75,6 +75,8 @@ export interface FormatoPlaneado {
   pesoMaximo: string | null;
   guia: { lienzo: { ancho: number; alto: number } | null; zonaSegura: ZonaSegura | null };
   ubicaciones: UbicacionPlaneada[];
+  /** El canal que escribe sus textos, si la fila lo dice (búsqueda: `Google Ads`, 2026-11-30); si no, el de la planilla. */
+  canal?: string;
 }
 
 export interface PlanDeCarga {
@@ -142,6 +144,20 @@ const CLAVE_DE_TEXTO: Record<string, { clave: string; nombre: string }> = {
   // Los que van dentro del arte (columna «En la pieza»): banners, intersticiales y videos sin textos de plataforma.
   titular: { clave: 'titular', nombre: 'Titular' },
   'llamado a la accion': { clave: 'llamado', nombre: 'Llamado a la acción' },
+  // Búsqueda con extensiones (2026-11-30): los escribe el canal Google Ads, con sus propios slots. Nombres que no chocan
+  // con los de arriba, porque el precio y el formulario también tienen «Descripción» y el anuncio, otra.
+  'titulo de busqueda': { clave: 'shortTitle', nombre: 'Título' },
+  'descripcion de busqueda': { clave: 'description', nombre: 'Descripción' },
+  'texto del enlace': { clave: 'enlaceTexto', nombre: 'Texto del enlace de sitio' },
+  'descripcion del enlace': { clave: 'enlaceDescripcion', nombre: 'Descripción del enlace de sitio' },
+  'texto destacado': { clave: 'destacado', nombre: 'Texto destacado' },
+  'valor del fragmento': { clave: 'fragmento', nombre: 'Valor del fragmento estructurado' },
+  'encabezado del precio': { clave: 'precioEncabezado', nombre: 'Encabezado del precio' },
+  'descripcion del precio': { clave: 'precioDescripcion', nombre: 'Descripción del precio' },
+  'articulo de la promocion': { clave: 'promocion', nombre: 'Artículo de la promoción' },
+  'titulo del formulario': { clave: 'formularioTitulo', nombre: 'Título del formulario' },
+  'descripcion del formulario': { clave: 'formularioDescripcion', nombre: 'Descripción del formulario' },
+  'aviso legal': { clave: 'avisoLegal', nombre: 'Aviso legal' },
 };
 const sinTildes = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 const textosEnColumna = (v: unknown, zona: ZonaDeCampo = ZonaDeCampo.PLATAFORMA): CampoPlaneado[] => {
@@ -293,6 +309,7 @@ export const leerPlanilla = (p: PlanillaDeMedio): { formatos: FormatoPlaneado[];
       pesoMaximo: masComun(filas.map(f => texto(f['Peso máximo'])).filter(Boolean)) as string | null,
       guia: { lienzo, zonaSegura: zonas.length ? { superior: max('superior'), inferior: max('inferior'), lados: max('lados') } : null },
       ubicaciones,
+      ...(texto(filas.find(f => texto(f['Canal']))?.['Canal']) ? { canal: texto(filas.find(f => texto(f['Canal']))?.['Canal'])! } : {}),
     };
   });
   return { formatos, errores };
@@ -401,7 +418,7 @@ export const planificarCarga = async (workspaceId: string, p: PlanillaDeMedio) =
 export const aplicarCarga = async (workspaceId: string, p: PlanillaDeMedio, autorId: string | null): Promise<PlanDeCarga> =>
   prisma.$transaction(async tx => {
     const { plan, leida } = await planificarCon(tx, workspaceId, p);
-    const canalDe = (f: FormatoPlaneado) => (f.ubicaciones.some(u => u.campos.length) ? (p.canal ?? Platform.META_ADS) : null);
+    const canalDe = (f: FormatoPlaneado) => (f.ubicaciones.some(u => u.campos.length) ? (f.canal ?? p.canal ?? Platform.META_ADS) : null);
     const medio = await tx.medio.upsert({
       where: { workspaceId_nombre: { workspaceId, nombre: p.medio } },
       create: { workspaceId, nombre: p.medio, clase: p.clase ?? ClaseDeMedio.PAGOS },
