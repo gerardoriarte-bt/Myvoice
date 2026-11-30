@@ -104,7 +104,7 @@ export default function Bandeja({ onIr, onIrAlTablero, onIrAlAdn, onIrAlPlanning
     setAbierta(false);
     if (aviso.clientId && aviso.tipo === 'ADN_POR_REVISAR' && onIrAlAdn) onIrAlAdn(aviso.clientId);
     else if (aviso.clientId && aviso.tipo === 'PLANNING_PARA_COPY' && onIrACopy) onIrACopy(aviso.clientId);
-    else if (aviso.clientId && aviso.tipo === 'ANUNCIO_DEVUELTO' && onIrAImplementacion) onIrAImplementacion(aviso.clientId);
+    else if (aviso.clientId && (aviso.tipo === 'ANUNCIO_DEVUELTO' || aviso.tipo === 'ANUNCIO_CAMBIO') && onIrAImplementacion) onIrAImplementacion(aviso.clientId);
     else if (aviso.clientId && aviso.tipo.startsWith('PLANNING_') && onIrAlPlanning) onIrAlPlanning(aviso.clientId);
     else if (aviso.clientId) onIr({ clientId: aviso.clientId, piezaId: aviso.piezaId });
     if (aviso.leida) return;

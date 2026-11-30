@@ -54,6 +54,8 @@ const ANUNCIO: Record<string, { accion: string; tono: Hito['tono']; externo?: bo
   MONTADO: { accion: 'Montó', tono: 'aprueba' },
   DEVUELTO: { accion: 'Devolvió con novedad', tono: 'devuelve' },
   REABIERTO: { accion: 'Volvió a por montar', tono: 'info' },
+  // Lo detecta la plataforma al leer (2026-11-30): quien figura es quien lo vio primero, no quien lo cambió.
+  CAMBIO: { accion: 'Volvió a aprobación por un cambio', tono: 'devuelve' },
 };
 
 const dia = (iso: string | null) => (iso ? iso.slice(0, 10) : null);
@@ -195,7 +197,7 @@ export const reporteDeImplementacion = async (req: AuthRequest, res: Response) =
         accion: m.accion,
         quien: m.externo ? quienExterno.trim() || 'El cliente' : nombre(e.autorId),
         externo: !!m.externo,
-        comentario: m.externo ? resto.join(':').trim() || null : e.tipo === 'MONTADO' || e.tipo === 'DEVUELTO' ? e.detalle : null,
+        comentario: m.externo ? resto.join(':').trim() || null : e.tipo === 'MONTADO' || e.tipo === 'DEVUELTO' || e.tipo === 'CAMBIO' ? e.detalle : null,
         tono: m.tono,
       });
     }

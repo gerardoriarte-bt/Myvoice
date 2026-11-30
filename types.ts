@@ -1062,6 +1062,8 @@ export interface AnuncioParaMontar {
   estado: EstadoAnuncio;
   montado: { plataforma: string | null; idEnPlataforma: string | null; en: string } | null;
   novedad: string | null;
+  /** Volvió a «por aprobar» porque el texto, la pieza, el destino o las fechas cambiaron después de aprobado (2026-11-30). */
+  cambio: boolean;
   aprobaciones: { copy: { por: string; en: string | null; via: string | null }[]; pieza: { por: string; en: string; via: string } | null };
   destinoEnLaLinea: boolean;
   /** Marcado a propósito: no lleva URL (2026-11-24). Sin destino ni esta marca, no se puede aprobar. */

@@ -290,7 +290,11 @@ the portal only still renders old piece sessions (`services/revisionDePiezas.ts`
 (`implementacion/anuncios.ts`): in a `CLIENTE` campaign `enlaceParaElCliente` puts everything ready (destination
 and date) in one `IMPLEMENTACION` session — art, texts by `zona`, destination and dates per ad, nothing internal —
 and the client's answer moves each ad to `POR_MONTAR` or back to `POR_APROBAR` with the comment as `novedad`; in an
-`INTERNA` campaign whoever approves it (`apruebaLaCampana`) calls `autorizar`.
+`INTERNA` campaign whoever approves it (`apruebaLaCampana`) calls `autorizar`. **A change after approval sends it back**
+(2026-11-30): authorizing, sending to the client and mounting store `Anuncio.huella` (a hash per part: texts, piece
+version, destination+UTM, dates); `armar` compares it on every read and moves a changed ad to `POR_APROBAR` (event
+`CAMBIO`, notice `ANUNCIO_CAMBIO` to whoever mounts and approves), keeping platform and ID. It is detected on read on
+purpose — no hook in My Voice, Producción or CDM to forget — and Control's read (`detectar: false`) never writes.
 
 **Pieces follow the same owner rule as copy** (`services/permisosPieza.ts`, see
 `docs/plan-produccion-con-responsable.md`). That file is the single place that decides who may act

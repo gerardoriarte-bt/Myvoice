@@ -214,7 +214,9 @@ export default function Implementacion({ marcaId, campanaId, onAviso }: Props) {
                       {a.linea?.desde && <span className="text-[12px] text-[#6E6E73]">Sale el {dia(a.linea.desde)}</span>}
                       {a.estado === 'POR_APROBAR' ? (
                         a.novedad ? (
-                          <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11.5px] font-semibold text-amber-800">El cliente pidió cambios</span>
+                          <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11.5px] font-semibold text-amber-800">
+                            {a.cambio ? 'Cambió: aprobar otra vez' : 'El cliente pidió cambios'}
+                          </span>
                         ) : a.listo ? (
                           <span className="rounded-full bg-violet-50 px-2.5 py-0.5 text-[11.5px] font-semibold text-violet-700">
                             Listo para aprobar{a.faltas.length ? ' · falta la UTM' : ''}
@@ -419,6 +421,7 @@ export function Detalle({
         {a.montado && (
           <p className="text-[12px] text-[#0E7490]">
             {a.accion === 'publicar' ? 'Publicado' : 'Montado'} en {a.montado.plataforma} · ID {a.montado.idEnPlataforma} · {dia(a.montado.en)}
+            {a.cambio && ' · cuando se apruebe otra vez, actualiza ese mismo anuncio'}
           </p>
         )}
 
@@ -659,7 +662,7 @@ function SiguientePaso({ a, ocupado, onAutorizar }: { a: AnuncioParaMontar; ocup
     );
     tono = 'border-cyan-200 bg-cyan-50 text-cyan-900';
   } else if (a.estado === 'CON_NOVEDAD') {
-    texto = <>Devuelto con novedad: lo corrige {nombresDe(c?.aprueban ?? [])} y vuelve a «por montar».</>;
+    texto = <>Devuelto con novedad: lo corrige {nombresDe(c?.aprueban ?? [])}. Si cambia algo, vuelve a aprobación; si no, a «por montar».</>;
     tono = 'border-amber-200 bg-amber-50 text-amber-900';
   } else {
     texto = (

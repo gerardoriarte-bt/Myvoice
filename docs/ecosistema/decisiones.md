@@ -362,8 +362,10 @@ dónde se está (marca, campaña, paso) se contradecía entre pantallas. Gerardo
       solo avisa cuando hay destino.
     - **Estados del anuncio:** por aprobar → (con el cliente) → por montar → montado, o con novedad. Reabrir o
       devolver no salta la aprobación.
-    - **Pendiente:** si el copy o el arte cambian después de aprobados para implementar, todavía no vuelven solos a
-      «por aprobar» (va con «un cambio después de montado», F5).
+    - **Un cambio después de aprobado lo devuelve** (2026-11-30, antes pendiente): si el texto, la pieza, el destino,
+      la UTM o las fechas cambian después de autorizar, mandar al cliente o montar, el anuncio vuelve solo a «por
+      aprobar» con lo que cambió como novedad. Lo montado conserva plataforma e ID y se avisa a quien monta y a quienes
+      aprueban. Se detecta al leer comparando la huella de lo aprobado (`Anuncio.huella`), no con un gancho por módulo.
 
 ## 2026-11-24 · El super admin mide la eficiencia del flujo
 

@@ -410,7 +410,8 @@ las tablas de CDM van en `cdm.prisma`.
 - **Falta:**
   - T5, el reporte de lo planeado contra lo montado, con el historial de aprobaciones (fase B);
   - «Mi cola» de todas las marcas;
-  - que un cambio después de montado devuelva el anuncio a «por montar» solo.
+  - ~~que un cambio después de montado devuelva el anuncio~~: hecho el 2026-11-30, y vuelve a «por aprobar», no a «por
+    montar» (decisión 32: nada se monta sin aprobar lo que se monta).
 
 El detalle está en `docs/plan-implementacion.md` (PR #65, nivel 2). Lo que cambia
 con lo diseñado hoy:
@@ -418,8 +419,9 @@ con lo diseñado hoy:
 - La función `TRAFFICKER` entra en F1, con las otras, y el paso ⑤ del encabezado sale de F0.
 - Destino y UTM se guardan en `LineaDePlanning` (P6 y P6b, entrada propia en el menú de CDM) y se editan **sin versión nueva** de la sábana; el
   puente sin CDM (fase A de #65) los guarda en `Anuncio`.
-- Un cambio de copy, pieza, destino o UTM después de montado devuelve el anuncio a «por montar» y avisa
-  al trafficker: se dispara desde los mismos servicios que hoy resetean la aprobación al editar.
+- Un cambio de copy, pieza, destino o UTM después de montado devuelve el anuncio y avisa al trafficker. **Hecho el
+  2026-11-30 distinto a lo planeado:** vuelve a «por aprobar» (decisión 32) y no se dispara desde cada servicio que
+  edita, sino al leer, comparando `Anuncio.huella` (lo aprobado) con lo de ahora en `implementacion/anuncios.ts`.
 - **Al mergear #65**: sus decisiones 18 a 22 chocan con las de #72 y la 23 de este plan; se renumeran a
   24 a 28.
 

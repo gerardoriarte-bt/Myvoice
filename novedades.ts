@@ -48,6 +48,16 @@ export interface Novedad {
 
 export const NOVEDADES: Novedad[] = [
   {
+    id: 'cambio-devuelve-el-anuncio',
+    fecha: '2026-11-30',
+    titulo: 'Si algo cambia después de aprobado, el anuncio vuelve a aprobación',
+    cambios: [
+      'Si el texto, la pieza, el destino, la UTM o las fechas de un anuncio cambian después de aprobado para implementar (o de montado), vuelve solo a «Por aprobar» y dice qué cambió.',
+      'Si ya estaba montado, conserva la plataforma y el ID: cuando se apruebe otra vez, quien monta actualiza ese mismo anuncio. Le llega un aviso, y otro a quienes aprueban la campaña.',
+      'En una campaña que aprueba el cliente, lo que volvió va en un enlace nuevo; el abierto sigue sirviendo para lo demás.',
+    ],
+  },
+  {
     id: 'google-en-la-biblioteca',
     fecha: '2026-11-25',
     titulo: 'Google y DV360 en la biblioteca de CDM',
