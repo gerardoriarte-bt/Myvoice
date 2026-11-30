@@ -21,6 +21,7 @@ import type {
   PorAprobar,
   AprobadoresDeCampana,
   CampanaConPedidos,
+  GruposDeCopy,
   AnuncioParaMontar, AnuncioEnCola, ReporteImplementacion, EficienciaDeControl, UsoDeControl,
 } from '../types';
 
@@ -527,6 +528,11 @@ export const aprobacionesApi = {
 /** F4: los pedidos de copy que llegan de CDM, por campaña. */
 export const copywritingApi = {
   pedidos: (clientId: string): Promise<CampanaConPedidos[]> => apiRequest(`/copywriting/pedidos?clientId=${encodeURIComponent(clientId)}`),
+  /** MV2: el copy por aprobar de la sábana, por etapa y formato. */
+  grupos: (campanaId: string): Promise<GruposDeCopy> => apiRequest(`/campanas/${campanaId}/grupos-de-copy`),
+  /** Aprueba las piezas sin marcas del grupo; el servidor decide cuáles. */
+  aprobarGrupo: (campanaId: string, grupo: string): Promise<{ piezas: number; textos: number; rechazados: { id: string; motivo: string }[]; quedanMarcadas: number }> =>
+    apiRequest(`/campanas/${campanaId}/grupos-de-copy/aprobar`, { method: 'POST', body: JSON.stringify({ grupo }) }),
 };
 
 /** F5 · Implementación: los anuncios por montar de una marca y lo que se hace con cada uno. */

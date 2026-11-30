@@ -261,7 +261,12 @@ managed in Equipo, not per campaign (`AprobadorDeCampana` is unused). Ask `serve
 feeds the always-visible «Por aprobar · N» header button. **F4 copy requests** (`GET /copywriting/pedidos`,
 `server/src/plataforma/pedidosDeCopy.ts`): each line of an approved CDM sábana is a request; its state (por escribir →
 en aprobación → listo) is computed on read from `SavedVariation.lineaDePlanningId`, never stored. Only people with the `APROBACION` team function can be
-chosen as responsable or added approver (`elegiblesPara`; anyone, while nobody in the workspace has it).
+chosen as responsable or added approver (`elegiblesPara`; anyone, while nobody in the workspace has it). **MV2 · approve by groups**
+(2026-11-30, `plataforma/gruposDeCopy.ts` + `myvoice/aprobarPorGrupos.ts`, `GET/POST /campanas/:id/grupos-de-copy`): a
+sábana's pending copy grouped by stage and format, with a 3-piece sample chosen to differ; «Aprobar el grupo» sends only
+the group key and the server approves, through `decidirAprobacion`, every piece with **no marks** — the no-AI checks are
+recomputed with the engine's validators and the request's lengths, and the critic's flags are the ones saved with the
+text (`SavedVariation.marcasDelRevisor`, cleared on edit).
 `isApproved` is **not** in the `PUT /saved/:id` allow-list: internal approval goes through
 `POST /saved/aprobacion` and only the campaign's responsable may decide; client approval comes only
 from `submitReview`, which now ignores ids outside its own session and **un-approves** rejected copy. Since

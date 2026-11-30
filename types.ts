@@ -1016,6 +1016,43 @@ export interface PedidoDeCopy {
   estado: EstadoPedido;
 }
 
+/** MV2 · Aprobar por grupos (2026-11-30): una pieza por aprobar con sus textos y sus marcas. */
+export interface PiezaDelGrupo {
+  conjuntoId: string;
+  lineaId: string;
+  piezaIndex: number | null;
+  marcada: boolean;
+  textos: (Pick<CopyVariation, 'budget' | 'budgetOk' | 'prohibitionsHit' | 'tuteoHits' | 'oficioHits' | 'adnHits'> & {
+    id: string;
+    slot: string | null;
+    slotLabel: string | null;
+    content: string;
+    charCount: number;
+    editorFlags: string[];
+  })[];
+}
+
+export interface GruposDeCopy {
+  campana: {
+    id: string;
+    nombre: string;
+    modoAprobacion: 'INTERNA' | 'CLIENTE';
+    aprueban: { id: string; nombre: string }[];
+    puedoAprobar: boolean;
+  };
+  etapas: { etapa: EtapaDeFunnel; pedidas: number; escritas: number; aprobadas: number }[];
+  grupos: {
+    clave: string;
+    etapa: EtapaDeFunnel;
+    medio: string;
+    formato: string;
+    porAprobar: number;
+    limpias: number;
+    muestra: PiezaDelGrupo[];
+    marcadas: PiezaDelGrupo[];
+  }[];
+}
+
 export interface CampanaConPedidos {
   planningId: string;
   version: number;

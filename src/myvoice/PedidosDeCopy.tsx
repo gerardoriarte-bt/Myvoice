@@ -2,6 +2,7 @@ import React from 'react';
 import { copywritingApi } from '../../services/api';
 import type { ClaveAdn, CampanaConPedidos, Client, ContentDNAProfile, EstadoPedido, EtapaDeFunnel, PedidoDeCopy } from '../../types';
 import EscribirPedido from './EscribirPedido';
+import AprobarPorGrupos from './AprobarPorGrupos';
 
 /**
  * Copywriting › Pedidos (F4, 2026-11-20): el copy que pidió CDM, ordenado por estado y por campaña. Cada línea de
@@ -43,6 +44,8 @@ export default function PedidosDeCopy({ marcaId, marcas, briefs, puedeGenerar, o
   const [pestana, setPestana] = React.useState<EstadoPedido>('POR_ESCRIBIR');
   // El pedido que se está escribiendo en su tarjeta. Sigue abierto aunque cambie de estado al guardar.
   const [escribiendo, setEscribiendo] = React.useState<string | null>(null);
+  // MV2: la campaña que se está aprobando por grupos (reemplaza la lista; «← Pedidos» vuelve).
+  const [porGrupos, setPorGrupos] = React.useState<string | null>(null);
 
   const leer = React.useCallback(() => {
     copywritingApi
@@ -57,6 +60,18 @@ export default function PedidosDeCopy({ marcaId, marcas, briefs, puedeGenerar, o
 
   if (error) return <p className="text-[13px] text-red-600">{error}</p>;
   if (!campanas) return <div className="h-48" />;
+  if (porGrupos)
+    return (
+      <AprobarPorGrupos
+        campanaId={porGrupos}
+        onVolver={() => {
+          setPorGrupos(null);
+          leer();
+        }}
+        onVerCopy={onVerCopy}
+        onAviso={onAviso}
+      />
+    );
 
   const todos = campanas.flatMap(c => c.lineas);
   const cuantos = (e: EstadoPedido) => todos.filter(l => l.estado === e).length;
@@ -108,6 +123,15 @@ export default function PedidosDeCopy({ marcaId, marcas, briefs, puedeGenerar, o
                     {c.aprueban.length > 0 && ` · aprueba ${c.aprueban.map(a => a.name).join(' o ')}`}
                   </p>
                 </div>
+                {c.lineas.some(l => l.estado === 'EN_APROBACION') && (
+                  <button
+                    type="button"
+                    onClick={() => setPorGrupos(c.campana.id)}
+                    className="rounded-lg border border-[rgba(0,0,0,0.12)] bg-white px-3 py-1.5 text-[12px] font-semibold text-[#1D1D1F] hover:bg-[#F5F5F7]"
+                  >
+                    Aprobar por grupos
+                  </button>
+                )}
                 <div className="flex items-center gap-2">
                   <div className="h-1.5 w-28 overflow-hidden rounded-full bg-[#F0F0F2]">
                     <div className="h-full rounded-full bg-[#047857]" style={{ width: `${total ? (listas / total) * 100 : 0}%` }} />

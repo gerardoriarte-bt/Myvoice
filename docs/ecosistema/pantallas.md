@@ -41,7 +41,7 @@ Estados: **diseñada** · **ajustar** (diseñada, pero una decisión nueva la ca
 | Toolkit | Lo que ve el cliente (portal) | Aprobar / rechazar con comentario | diseñada | § v2 · Toolkit · lo que ve la marca |
 | Cuadro | Cuadro recibido de CDM | Revisar lo que se va a escribir | ajustar: era «Plan de medios · importado»; pasa a cuadro de CDM | § v2 · Plan de medios · importado |
 | Adaptaciones | Revisión de a uno | Aprobar y seguir | ajustar: separar **copy en pieza** y **copy de plataforma** |
-| Adaptaciones | **MV2 · Aprobar por grupos** (sábanas grandes): avance por etapa; grupos por etapa y formato, primero los que tienen algo que mirar; una muestra de 3 textos elegidos para que se vean distintos; aprobar el grupo aprueba solo lo que no tiene marcas | Aprobar el grupo | diseñada (2026-11-17), en revisión | § My Voice · MV2 · aprobar por grupos (sábanas grandes) |
+| Adaptaciones | **MV2 · Aprobar por grupos** (sábanas grandes): avance por etapa; grupos por etapa y formato, primero los que tienen algo que mirar; una muestra de 3 textos elegidos para que se vean distintos; aprobar el grupo aprueba solo lo que no tiene marcas | Aprobar el grupo | diseñada (2026-11-17); construida el 2026-11-30 sin el `.pen` (se compara cuando vuelva): Copywriting › Pedidos › «Aprobar por grupos» | § My Voice · MV2 · aprobar por grupos (sábanas grandes) |
 | Adaptaciones | Algo que corregir | Acortar | diseñada | § v2 · Adaptaciones · algo que corregir |
 | Entrega | **Qué texto va en qué formato** (lo que se informa a CDM) | Enviar a CDM / Descargar | por diseñar | — |
 | Producción | Tablero de piezas, auditoría y aprobación | Aceptar / devolver | en producción (H2) | secciones de Producción del `.pen` |

@@ -48,6 +48,16 @@ export interface Novedad {
 
 export const NOVEDADES: Novedad[] = [
   {
+    id: 'aprobar-por-grupos',
+    fecha: '2026-11-30',
+    titulo: 'Aprueba el copy de una sábana grande por grupos',
+    cambios: [
+      'En Pedidos, «Aprobar por grupos» junta el copy por aprobar de la campaña por etapa y formato, con el avance de cada etapa.',
+      'Cada grupo muestra tres piezas elegidas para que se vean distintas; si están bien, apruebas el grupo entero.',
+      'Lo que tiene marcas (largo, prohibiciones, tratamiento, ADN o revisor) nunca se aprueba así: queda abajo para revisarlo de a uno en Copy.',
+    ],
+  },
+  {
     id: 'busqueda-con-extensiones',
     fecha: '2026-11-30',
     titulo: 'Búsqueda de Google con sus extensiones',

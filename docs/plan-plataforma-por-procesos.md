@@ -434,8 +434,9 @@ con lo diseñado hoy:
 
 ## Diseñado después del plan (2026-11-17)
 
-- **MV2 · Aprobar por grupos** (F4): el copy de una sábana grande se agrupa por etapa y formato y se aprueba
-  por grupo, leyendo una muestra. **Aprobar un grupo nunca aprueba un texto con marcas** (validadores, ADN o
+- **MV2 · Aprobar por grupos** (F4; **construido el 2026-11-30** sin el `.pen`: `plataforma/gruposDeCopy.ts` +
+  `myvoice/aprobarPorGrupos.ts`, entrada desde la tarjeta de la campaña en Pedidos): el copy de una sábana grande se
+  agrupa por etapa y formato y se aprueba por grupo, leyendo una muestra. **Aprobar un grupo nunca aprueba un texto con marcas** (validadores, ADN o
   revisor): esos quedan para revisar de a uno. Es `POST /saved/aprobacion` con los ids del grupo menos los
   marcados, calculado en el servidor; la muestra elige textos distintos entre sí, no los primeros.
 - **P7 · Cómo va cada línea** (F3 + F4): la sábana aprobada como tablero de la campaña. Cada columna la
