@@ -48,6 +48,16 @@ export interface Novedad {
 
 export const NOVEDADES: Novedad[] = [
   {
+    id: 'sin-generar-suelto',
+    fecha: '2026-11-30',
+    titulo: 'Todo el copy se escribe desde Pedidos',
+    cambios: [
+      'En Copywriting ya no está «Generar suelto»: el copy se escribe dentro de cada pedido, que llega con la sábana aprobada en CDM.',
+      'Una campaña chica también: una sábana de una línea es su pedido.',
+      'El aviso de una sábana aprobada te lleva a Pedidos.',
+    ],
+  },
+  {
     id: 'cambio-devuelve-el-anuncio',
     fecha: '2026-11-30',
     titulo: 'Si algo cambia después de aprobado, el anuncio vuelve a aprobación',

@@ -771,7 +771,7 @@ const SavedManager: React.FC<SavedManagerProps> = ({
                         {marca.name} todavía no tiene copy guardado.{' '}
                         {isAdmin && (
                           <button onClick={() => onIrA('generator')} className="font-medium text-gray-900 underline">
-                            Ir a {screenName('generator')}
+                            Ir a {conEncabezado ? screenName('pedidos') : screenName('generator')}
                           </button>
                         )}
                       </>
@@ -1183,7 +1183,7 @@ function CampanaYCliente({
             ) : conElCliente > 0 ? (
               <p>Todo el copy de esta campaña ya está con el cliente. Cuando responda, lo aprobado pasa a «Aprobado».</p>
             ) : (
-              <p>No hay copy para mandarle todavía. Cuando se escriba (en Pedidos o en Generar suelto), aparece aquí.</p>
+              <p>No hay copy para mandarle todavía. Cuando se escriba en Pedidos, aparece aquí.</p>
             )}
             {!puedeMandar && (porMandar.length > 0 || aprobadoPorEquipo.length > 0) && (
               <p className="text-[11.5px] text-gray-400">El enlace lo crea {campana.responsable?.name ?? 'el responsable'} o quien administra.</p>

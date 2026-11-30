@@ -129,7 +129,10 @@ field, a concept, a tone). Those become brief fields the team fills, with an opt
 hero CTA and angles: that is the debt v2 pays.
 
 **Who may generate** (2026-11-23): OWNER/ADMIN or the `COPY` team function for the brand — `buildGenerationContext`
-calls `exigirPaso(tenant, 'COPY', clientId)`, strict (no observe mode), because generating spends credit.
+calls `exigirPaso(tenant, 'COPY', clientId)`, strict (no observe mode), because generating spends credit. **Every copy answers a request**
+(decision 36, 2026-11-30): with `plataformaPorProcesos` on there is no «Generar suelto» — `exigirPedido` makes
+`generate`/`generate-stream`/`regenerate-channel` require `params.lineaDePlanningId` (an approved sábana line of the brief's
+campaign, same channel), and the `generator` screen is `soloSinProcesos`. The old frame keeps Generar.
 
 `generateCopyWithOpenAI` and `streamGenerateCopyWithOpenAI` are two wrappers over the same
 `runGeneration`; the streaming one emits SSE `StreamEvent`s and is what the UI uses. A channel

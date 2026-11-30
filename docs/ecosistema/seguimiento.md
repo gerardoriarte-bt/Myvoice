@@ -42,7 +42,7 @@ Cada función con su estado en las tres pistas. Se actualiza en el mismo PR que 
 
 | Usuario | Función | Diseño | Front | Back | Requisito |
 |---|---|---|---|---|---|
-| Copy | Generar por canales | ● | ● | ● | (v1) · en el marco por procesos se llama «Generar suelto» y queda para lo que no viene de CDM |
+| Copy | Generar por canales | ● | ● | ● | (v1) · en el marco por procesos no existe desde el 2026-11-30 (decisión 36): todo copy sale de un pedido |
 | Copy | Pedidos de copy: por campaña y estado, escritos dentro de su tarjeta | ○ | ● | ● | F4 (1) · #100, 2026-11-20 (sin el `.pen`); Meta Ads escribible desde el 2026-11-23 |
 | Copy | Aviso «Hay copy por escribir» al aprobarse la sábana | — | ● | ● | decisión 31 · #99 |
 | — | El ADN manda en la generación | — | — | ● | decisión 14 (2026-10-28) |

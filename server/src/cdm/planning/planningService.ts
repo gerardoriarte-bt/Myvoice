@@ -230,7 +230,7 @@ const enviarCorreos = (aviso: Awaited<ReturnType<typeof avisar>>, campanaId: str
         titulo: aviso.titulo,
         detalle: aviso.detalle,
         marca,
-        url: aviso.tipo === AVISOS_PLANNING.PARA_COPY ? `${app}/campana/${campanaId}/myvoice/generar` : `${app}/campana/${campanaId}/cdm/plannings`,
+        url: aviso.tipo === AVISOS_PLANNING.PARA_COPY ? `${app}/campana/${campanaId}/myvoice/pedidos` : `${app}/campana/${campanaId}/cdm/plannings`,
       });
     } catch (error) {
       console.error('[Planning] No se pudo enviar el correo del aviso:', error);

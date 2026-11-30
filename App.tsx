@@ -1105,7 +1105,8 @@ const App: React.FC = () => {
           }}
           onRefreshSaved={refrescarCopy}
           addNotification={addNotification}
-          onIrA={setActiveTab}
+          // Sin «Generar» en la plataforma por procesos (2026-11-30): el copy se escribe en Pedidos.
+          onIrA={id => setActiveTab(plataforma && id === 'generator' ? 'pedidos' : id)}
           campanaDelEncabezado={plataforma ? campanaId : undefined}
           crearPiezas={props => <CrearPiezasModal {...props} />}
         />
@@ -1129,7 +1130,8 @@ const App: React.FC = () => {
           clients={clients}
           dnaProfiles={dnaProfiles}
           initialClientId={activeClientId}
-          onRestore={(log) => {
+          // «Restaurar en el editor» abre Generar, que con la plataforma por procesos no existe (2026-11-30).
+          onRestore={plataforma ? undefined : (log) => {
             if (log.spineJson) setSpine(log.spineJson);
             const restoredVars = Array.isArray(log.outputJson)
               ? log.outputJson
@@ -1298,7 +1300,8 @@ const App: React.FC = () => {
       }}
       onIrACopy={clientId => {
         setActiveClientId(clientId);
-        setActiveTab('generator');
+        // La sábana aprobada se escribe en Pedidos; sin la plataforma, en Generar, como siempre.
+        setActiveTab(plataforma ? 'pedidos' : 'generator');
       }}
       onIrAImplementacion={clientId => {
         setActiveClientId(clientId);

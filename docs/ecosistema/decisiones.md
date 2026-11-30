@@ -418,6 +418,18 @@ dónde se está (marca, campaña, paso) se contradecía entre pantallas. Gerardo
       - «¿No suena a la marca?»: el equipo dice qué está mal y la IA propone esa sección corregida, con lo que cambió y
         por qué. Queda para aprobar; el texto se guarda además como ejemplo de lo que no se quiere.
 
+## 2026-11-30 · Sin «Generar suelto»
+
+36. **Todo copy responde a un pedido** (Gerardo, 2026-11-30: «el generar sueltos debe salir, si no ponemos dos flujos
+    que dan lugar a confusión o pereza»). Reemplaza «Generar suelto queda para lo que no viene de CDM» (F4, 2026-11-20).
+    - Con la plataforma por procesos, Copywriting tiene Pedidos, Copy y Con el cliente; «Generar» no existe y su ruta
+      lleva a la entrada del paso. Los avisos de una sábana aprobada y el correo abren Pedidos.
+    - El servidor lo exige: en un workspace con la plataforma encendida, generar o regenerar un canal pide la línea de
+      la sábana (`lineaDePlanningId`), de la campaña del brief, aprobada y del mismo canal. Rehacer un texto de una
+      pieza ya escrita («Escribir otra versión») sigue sin pedirla.
+    - Una campaña chica también pasa por CDM (decisión 15): una sábana de una línea es el pedido.
+    - El marco de hoy (plataforma apagada, Buentipo) sigue con «Generar» hasta que se encienda ahí.
+
 ## Antes (2026-10-27), siguen vigentes con los nombres nuevos
 
 - La marca, su ADN y sus audiencias son la fuente de verdad (ahora en la parte común, decisión 7).

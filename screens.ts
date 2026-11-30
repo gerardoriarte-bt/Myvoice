@@ -89,6 +89,8 @@ export interface ScreenDef {
   nombrePorProcesos?: string;
   /** Existe solo con la plataforma por procesos: el marco de hoy no la muestra. */
   soloPorProcesos?: boolean;
+  /** Al revés: solo en el marco de hoy. Con la plataforma por procesos no existe (Generar, 2026-11-30). */
+  soloSinProcesos?: boolean;
 }
 
 /** El nombre que muestra cada marco. */
@@ -99,7 +101,8 @@ export const nombreEn = (pantalla: ScreenDef, porProcesos: boolean) =>
 export const puedeVer = (pantalla: ScreenDef, quien: { administra: boolean; superAdmin: boolean; porProcesos: boolean }) =>
   (!pantalla.adminOnly || quien.administra) &&
   (!pantalla.superAdmin || quien.superAdmin) &&
-  (!pantalla.soloPorProcesos || quien.porProcesos);
+  (!pantalla.soloPorProcesos || quien.porProcesos) &&
+  (!pantalla.soloSinProcesos || !quien.porProcesos);
 
 export const SCREENS: Record<ScreenId, ScreenDef> = {
   clients: {
@@ -113,12 +116,14 @@ export const SCREENS: Record<ScreenId, ScreenDef> = {
   generator: {
     id: 'generator',
     name: 'Generar',
-    nombrePorProcesos: 'Generar suelto',
     description: 'Elige marca, campaña y canales. El motor arma el concepto y escribe cada canal.',
     icon: Sparkles,
     stage: 'escribir',
     // Genera quien administra o quien tiene la función Copy (2026-11-23); la pantalla lo dice si no.
     adminOnly: false,
+    // Con la plataforma por procesos no hay «Generar suelto» (Gerardo, 2026-11-30: dos flujos dan lugar a confusión
+    // o pereza): todo copy se escribe desde un pedido de la sábana. El servidor también lo exige.
+    soloSinProcesos: true,
   },
   saved: {
     id: 'saved',

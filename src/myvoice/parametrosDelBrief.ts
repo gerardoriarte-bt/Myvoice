@@ -12,7 +12,7 @@ export const ETAPA_DEL_MOTOR: Record<EtapaDeFunnel, FunnelStage> = {
 
 /**
  * Lo que el motor recibe para una generación: el brief de la campaña más el medio, la etapa y cuántas piezas.
- * Lo usan Generar suelto (el formulario) y los pedidos de CDM (F4), para que los dos generen igual.
+ * Lo usan Generar (el formulario, solo en el marco de hoy) y los pedidos de CDM (F4), para que los dos generen igual.
  */
 export const parametrosDelBrief = (
   profile: ContentDNAProfile,

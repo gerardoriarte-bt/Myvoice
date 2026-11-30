@@ -340,8 +340,8 @@ las tablas de CDM van en `cdm.prisma`.
 - **«Escribir» genera dentro de la tarjeta del pedido** (`src/myvoice/EscribirPedido.tsx`). Usa la voz del brief
   de la campaña y las reglas del pedido: canal, etapa, piezas que faltan y slides del carrusel. Se revisa y se
   guarda ahí mismo; lo guardado queda ligado a la línea, y el servidor rechaza un pedido de otra campaña o de
-  otro canal. Gerardo, 2026-11-20: mandar el pedido a Generar suelto confundía. **Generar suelto queda para lo
-  que no viene de CDM y deberá cambiar**, porque formatos y etapas los decide CDM. Los dos arman los parámetros
+  otro canal. Gerardo, 2026-11-20: mandar el pedido a Generar suelto confundía. **Generar suelto salió el
+  2026-11-30** (decisión 36): con la plataforma, todo copy sale de un pedido. Los dos arman los parámetros
   con la misma función (`src/myvoice/parametrosDelBrief.ts`).
 - **Meta Ads en el motor** (2026-11-23). Hasta entonces sus 6 piezas maestras no se podían escribir.
   - Canal `Meta Ads` con texto principal, título y descripción.

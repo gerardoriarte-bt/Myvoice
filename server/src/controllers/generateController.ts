@@ -14,6 +14,7 @@ import { esencialesQueFaltan } from '../comun/adn/propuestas.js';
 import { registrarConsumo } from '../comun/consumoIa.js';
 import { getChannelSpec, specParaGeneracion } from '../channels/registry.js';
 import { parametrosDeGeneracion } from '../services/parametrosDeGeneracion.js';
+import { lineaDePedido } from '../myvoice/pedidosDeCopy.js';
 
 const resolveWorkspaceAIConfig = async (workspaceId?: string): Promise<WorkspaceAIConfig> => {
   if (workspaceId) {
@@ -126,7 +127,7 @@ const deLaGeneracion = (
   funnelStage?: string;
   cantidad?: number;
   slides?: number;
-  textosDelPedido?: { slot: string; max: number | null }[];
+  textosDelPedido?: { slot: string; max: number | null; porPieza: number | null }[];
 } => {
   const p = (params ?? {}) as { platforms?: unknown; funnelStage?: unknown; cantidad?: unknown; slides?: unknown; textosDelPedido?: unknown };
   const platforms = Array.isArray(p.platforms)
@@ -145,10 +146,30 @@ const deLaGeneracion = (
           textosDelPedido: p.textosDelPedido
             .filter((t: any) => t && typeof t.slot === 'string')
             .slice(0, 20)
-            .map((t: any) => ({ slot: String(t.slot).slice(0, 64), max: entero(t.max) ?? null })),
+            .map((t: any) => ({ slot: String(t.slot).slice(0, 64), max: entero(t.max) ?? null, porPieza: entero(t.porPieza) ?? null })),
         }
       : {}),
   };
+};
+
+/**
+ * Sin «Generar suelto» (Gerardo, 2026-11-30: «si no, ponemos dos flujos que dan lugar a confusión o pereza»): con la
+ * plataforma por procesos, todo copy se escribe para un pedido, una línea de una sábana aprobada de la campaña del
+ * brief y del mismo canal. El marco de hoy (plataforma apagada) sigue generando como siempre hasta que se encienda.
+ */
+const exigirPedido = async (tenant: TenantContext, dnaProfileId: string, params: unknown) => {
+  const ws = await prisma.workspace.findUnique({ where: { id: tenant.workspaceId }, select: { plataformaPorProcesos: true } });
+  if (!ws?.plataformaPorProcesos) return;
+  const p = (params ?? {}) as { lineaDePlanningId?: unknown; platforms?: unknown };
+  const lineaId = typeof p.lineaDePlanningId === 'string' ? p.lineaDePlanningId : '';
+  if (!lineaId) throw new TenantError('El copy se escribe desde un pedido: abre Copywriting › Pedidos', 409);
+  const linea = await lineaDePedido(tenant, lineaId);
+  if (!linea) throw new TenantError('Pedido de copy no encontrado', 404);
+  const campana = await prisma.project.findFirst({ where: { dnaProfileId, workspaceId: tenant.workspaceId }, select: { id: true } });
+  if (linea.campanaId !== campana?.id) throw new TenantError('El pedido es de otra campaña', 400);
+  if (!linea.aprobada) throw new TenantError('La sábana de este pedido ya no está aprobada', 409);
+  const canal = Array.isArray(p.platforms) ? p.platforms[0] : null;
+  if (linea.canal !== canal) throw new TenantError(`El pedido es de ${linea.canal ?? 'otro canal'}`, 400);
 };
 
 async function buildGenerationContext(dnaProfileId: string, tenant: TenantContext): Promise<{
@@ -224,6 +245,7 @@ export const generateCopy = async (req: AuthRequest, res: Response) => {
 
   try {
     const { dnaProfile, client, generationParams, adnVersion } = await buildGenerationContext(dnaProfileId, req.tenant!);
+    await exigirPedido(req.tenant!, dnaProfileId, params);
 
     await assertQuotaAvailable(req.tenant!, client);
 
@@ -277,6 +299,7 @@ export const generateCopyStream = async (req: AuthRequest, res: Response) => {
 
   try {
     const { dnaProfile, client, generationParams, adnVersion } = await buildGenerationContext(dnaProfileId, req.tenant!);
+    await exigirPedido(req.tenant!, dnaProfileId, params);
 
     await assertQuotaAvailable(req.tenant!, client);
 
@@ -392,6 +415,7 @@ export const regenerateChannel = async (req: AuthRequest, res: Response) => {
   try {
     const ctx = await buildGenerationContext(dnaProfileId, req.tenant!);
     const { client, generationParams } = ctx;
+    await exigirPedido(req.tenant!, dnaProfileId, { ...(params ?? {}), platforms: [platform] });
 
     await assertQuotaAvailable(req.tenant!, client);
 

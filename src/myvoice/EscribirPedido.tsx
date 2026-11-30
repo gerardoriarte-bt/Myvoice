@@ -11,7 +11,7 @@ const ETAPA_NOMBRE = { RECONOCIMIENTO: 'Reconocimiento', CONSIDERACION: 'Conside
 /**
  * Escribir un pedido de CDM dentro de su tarjeta (F4, 2026-11-20). Las reglas vienen del pedido —el medio, la
  * etapa y cuántas piezas— y la voz del brief de la campaña, así que no hay formulario: se genera, se revisa y
- * se guarda aquí, y lo guardado cuenta para el pedido. Generar suelto queda para lo que no viene de CDM.
+ * se guarda aquí, y lo guardado cuenta para el pedido. Con la plataforma por procesos no hay «Generar suelto» (decisión 36).
  */
 
 interface Props {
@@ -49,6 +49,8 @@ export default function EscribirPedido({ pedido, campanaId, brief, marca, onGuar
       // descripción, y el texto principal de Stories es más corto que el del feed).
       // Cuántos de cada texto también manda la biblioteca (Google: «Título (3-15)», 2026-11-25).
       textosDelPedido: pedido.textos.map(t => ({ slot: t.clave, max: t.maximo, porPieza: t.repeticiones ?? null })),
+      // Sin «Generar suelto» (2026-11-30): con la plataforma por procesos el servidor solo genera para un pedido.
+      lineaDePlanningId: pedido.id,
     }),
     [brief, marca, platform, pedido, slides]
   );

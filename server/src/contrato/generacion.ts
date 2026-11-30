@@ -79,6 +79,11 @@ export interface CopyParameters {
    */
   /** `porPieza`: cuántos de ese texto lleva la pieza, si la biblioteca lo dice («Título (3-15)» → 15). */
   textosDelPedido?: { slot: string; max: number | null; porPieza?: number | null }[];
+  /**
+   * La línea de la sábana (el pedido) que se escribe (2026-11-30). Con la plataforma por procesos es obligatoria:
+   * no hay «Generar suelto», todo copy responde a un pedido de CDM.
+   */
+  lineaDePlanningId?: string;
   clientId: string;
   /**
    * Brief (perfil de ADN) elegido en el formulario. Sin esto el consumidor
