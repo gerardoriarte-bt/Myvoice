@@ -43,7 +43,7 @@ interface Props {
   children: React.ReactNode;
 }
 
-const PANTALLAS_DE_CUENTA: ScreenId[] = ['panorama', 'control', 'users', 'settings', 'help', 'novedades'];
+const PANTALLAS_DE_CUENTA: ScreenId[] = ['miColaComun', 'panorama', 'control', 'users', 'settings', 'help', 'novedades'];
 
 export default function Marco(props: Props) {
   const { usuario, administra, marcas, marcaId, pantalla, campanaId, onIr } = props;

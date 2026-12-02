@@ -60,7 +60,8 @@ export type ScreenId =
   | 'implementacion'
   | 'reporteImplementacion'
   | 'campanas'
-  | 'miCola';
+  | 'miCola'
+  | 'miColaComun';
 
 /**
  * Cinco etapas, no cuatro: cuando entra la pieza, «producir» dejaba de
@@ -311,6 +312,16 @@ export const SCREENS: Record<ScreenId, ScreenDef> = {
     description: 'Lo que te toca montar, publicar, autorizar o corregir, de todas las marcas, por fecha de salida.',
     icon: ListChecks,
     stage: 'producir',
+    adminOnly: false,
+    soloPorProcesos: true,
+  },
+  /** Mi cola común (2026-12-02): todo lo que te toca en los cinco pasos. Se abre con «Mi cola · N» del encabezado. */
+  miColaComun: {
+    id: 'miColaComun',
+    name: 'Mi cola',
+    description: 'Todo lo que te toca, en los cinco pasos y en todas tus marcas, por fecha de salida.',
+    icon: ListChecks,
+    stage: 'administrar',
     adminOnly: false,
     soloPorProcesos: true,
   },

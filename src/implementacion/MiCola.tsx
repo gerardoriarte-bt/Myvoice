@@ -34,7 +34,7 @@ const enDias = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString(
 const dia = (iso: string) => new Date(iso).toLocaleDateString('es-CO', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 
 /** El tramo de la fecha de salida: lo atrasado arriba, lo sin fecha al final. */
-const tramoDe = (desde: string | null | undefined) => {
+export const tramoDe = (desde: string | null | undefined) => {
   if (!desde) return 'Sin fecha de salida';
   const d = desde.slice(0, 10);
   if (d < hoy()) return 'Atrasado';
@@ -42,7 +42,7 @@ const tramoDe = (desde: string | null | undefined) => {
   if (d <= enDias(7)) return 'Esta semana';
   return 'Más adelante';
 };
-const TRAMOS = ['Atrasado', 'Sale hoy', 'Esta semana', 'Más adelante', 'Sin fecha de salida'];
+export const TRAMOS = ['Atrasado', 'Sale hoy', 'Esta semana', 'Más adelante', 'Sin fecha de salida'];
 
 const VERBO: Record<Tarea, string> = { montar: 'montar', publicar: 'publicar', autorizar: 'autorizar', corregir: 'corregir' };
 const nombres = (ps: { nombre: string }[]) =>

@@ -12,7 +12,7 @@ import PromptPreview from './components/PromptPreview';
 import UserManager from './components/UserManager';
 import UserHeader from './components/UserHeader';
 import NotificationSystem, { Notification, NotificationType } from './components/NotificationSystem';
-import { ClaveAdn, CopyParameters, CopyVariation, ReviewSession, SavedVariation, BrandConfig, Client, User, WorkspaceMember, WorkspaceSummary, canManageWorkspace, ContentDNAProfile } from './types';
+import { ClaveAdn, ItemDeCola, Notificacion, CopyParameters, CopyVariation, ReviewSession, SavedVariation, BrandConfig, Client, User, WorkspaceMember, WorkspaceSummary, canManageWorkspace, ContentDNAProfile } from './types';
 import TableroProduccion from './components/produccion/TableroProduccion';
 import CrearPiezasModal from './components/produccion/CrearPiezasModal';
 import PedidosDeCopy from './src/myvoice/PedidosDeCopy';
@@ -21,7 +21,8 @@ import ReporteDeImplementacion from './src/implementacion/ReporteDeImplementacio
 import MiCola from './src/implementacion/MiCola';
 import ManualYHuella from './components/adn/ManualYHuella';
 import PorAprobar from './src/plataforma/PorAprobar';
-import Bandeja, { DestinoAviso } from './components/Bandeja';
+import MiColaComun, { BotonMiCola } from './src/plataforma/MiColaComun';
+import Bandeja, { DestinoAviso, llevaA } from './components/Bandeja';
 import { NAV_STAGES, SCREENS, ScreenId, puedeVer } from './screens';
 import { VOICES, GOALS } from './constants';
 import HomePage from './components/HomePage';
@@ -733,7 +734,7 @@ const App: React.FC = () => {
     : undefined;
   const marcaDeLoGenerado = clients.find(c => c.id === (lastParams?.clientId || activeClientId));
 
-  const pantallaConMarca = !['clients', 'users', 'settings', 'help', 'analytics', 'novedades', 'control', 'panorama', 'loMio', 'biblioteca'].includes(activeTab);
+  const pantallaConMarca = !['clients', 'users', 'settings', 'help', 'analytics', 'novedades', 'control', 'panorama', 'loMio', 'biblioteca', 'miColaComun'].includes(activeTab);
 
   /*
    * La novedad a avisar al entrar. Se espera a que la sesión venga del
@@ -778,6 +779,54 @@ const App: React.FC = () => {
     );
   }
 
+
+  /** Adónde lleva cada aviso: la campana y el panel de Mi cola usan las mismas salidas (`llevaA`, en Bandeja). */
+  const salidasDeAviso = {
+    onIr: (destino: DestinoAviso) => {
+      setDestinoProduccion(destino);
+      setActiveTab('produccion');
+    },
+    onIrAlAdn: (clientId: string) => {
+      if (plataforma) {
+        setActiveClientId(clientId);
+        setActiveTab('adn');
+      } else {
+        setRevisarAdnDe(clientId);
+        setActiveTab('clients');
+      }
+    },
+    onIrAlPlanning: (clientId: string) => {
+      // Los avisos del planning (F3) llevan a los plannings de su marca: arriba está lo que pide atención.
+      setActiveClientId(clientId);
+      setActiveTab(plataforma ? 'plannings' : 'clients');
+    },
+    onIrACopy: (clientId: string) => {
+      setActiveClientId(clientId);
+      // La sábana aprobada se escribe en Pedidos; sin la plataforma, en Generar, como siempre.
+      setActiveTab(plataforma ? 'pedidos' : 'generator');
+    },
+    onIrAImplementacion: (clientId: string) => {
+      setActiveClientId(clientId);
+      setActiveTab('implementacion');
+    },
+  };
+  const abrirAviso = (aviso: Notificacion) => {
+    if (!aviso.clientId) return;
+    const destino = llevaA(aviso);
+    if (destino === 'adn') salidasDeAviso.onIrAlAdn(aviso.clientId);
+    else if (destino === 'copy') salidasDeAviso.onIrACopy(aviso.clientId);
+    else if (destino === 'implementacion') salidasDeAviso.onIrAImplementacion(aviso.clientId);
+    else if (destino === 'planning') salidasDeAviso.onIrAlPlanning(aviso.clientId);
+    else salidasDeAviso.onIr({ clientId: aviso.clientId, piezaId: aviso.piezaId });
+  };
+  /** El botón de una fila de Mi cola: la marca, la campaña y la pantalla exacta, con lo que ya existe. */
+  const irDesdeLaCola = ({ accion }: ItemDeCola) => {
+    setActiveClientId(accion.clientId);
+    if (accion.campanaId !== undefined) setCampanaId(accion.campanaId ?? null);
+    if (accion.pantalla === 'adn' && accion.extra?.clave) irAlAdn(accion.clientId, accion.extra.clave as ClaveAdn);
+    else if (accion.pantalla === 'produccion' && accion.extra?.piezaId) salidasDeAviso.onIr({ clientId: accion.clientId, piezaId: accion.extra.piezaId });
+    else setActiveTab(accion.pantalla);
+  };
 
   /** Lo que ve cada pantalla. Es lo mismo con los dos marcos: el interruptor no duplica pantallas. */
   const contenido = (
@@ -1245,6 +1294,9 @@ const App: React.FC = () => {
           </section>
         </div>
       )}
+      {activeTab === 'miColaComun' && plataforma && (
+        <MiColaComun onIr={irDesdeLaCola} onAbrirAviso={abrirAviso} onAviso={(m, tipo) => addNotification(m, tipo)} />
+      )}
       {activeTab === 'panorama' && isAdmin && plataforma && (
         <Panorama
           onAbrir={(campana, pantalla) => {
@@ -1282,38 +1334,7 @@ const App: React.FC = () => {
     </>
   );
 
-  const bandeja = (
-    <Bandeja
-      onIr={destino => {
-        setDestinoProduccion(destino);
-        setActiveTab('produccion');
-      }}
-      onIrAlTablero={() => setActiveTab('produccion')}
-      onIrAlAdn={clientId => {
-        if (plataforma) {
-          setActiveClientId(clientId);
-          setActiveTab('adn');
-        } else {
-          setRevisarAdnDe(clientId);
-          setActiveTab('clients');
-        }
-      }}
-      onIrAlPlanning={clientId => {
-        // Los avisos del planning (F3) llevan a los plannings de su marca: arriba está lo que pide atención.
-        setActiveClientId(clientId);
-        setActiveTab(plataforma ? 'plannings' : 'clients');
-      }}
-      onIrACopy={clientId => {
-        setActiveClientId(clientId);
-        // La sábana aprobada se escribe en Pedidos; sin la plataforma, en Generar, como siempre.
-        setActiveTab(plataforma ? 'pedidos' : 'generator');
-      }}
-      onIrAImplementacion={clientId => {
-        setActiveClientId(clientId);
-        setActiveTab('implementacion');
-      }}
-    />
-  );
+  const bandeja = <Bandeja {...salidasDeAviso} onIrAlTablero={() => setActiveTab('produccion')} />;
 
   // Decisión 30: lo que espera tu aprobación, siempre a la vista junto a la campana.
   const porAprobar = (
@@ -1341,6 +1362,8 @@ const App: React.FC = () => {
   );
   const encabezado = (
     <div className="flex items-center gap-1.5">
+      {/* Mi cola común (2026-12-02): todo lo tuyo en los cinco pasos; «Por aprobar» se queda como atajo de decisiones. */}
+      {plataforma && <BotonMiCola pulso={`${activeTab}·${activeClientId}`} activa={activeTab === 'miColaComun'} onAbrir={() => setActiveTab('miColaComun')} />}
       {porAprobar}
       {bandeja}
     </div>

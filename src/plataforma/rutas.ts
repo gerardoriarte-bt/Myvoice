@@ -35,6 +35,7 @@ export const RUTAS: Record<ScreenId, string> = {
   implementacion: '/implementacion',
   reporteImplementacion: '/implementacion/reporte',
   miCola: '/implementacion/mi-cola',
+  miColaComun: '/mi-cola',
 };
 
 export interface Ubicacion {

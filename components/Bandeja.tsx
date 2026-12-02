@@ -62,7 +62,7 @@ const COLOR: Record<string, string> = {
   ANUNCIO_DEVUELTO: '#B45309',
 };
 
-const desde = (fecha: string): string => {
+export const desde = (fecha: string): string => {
   const min = Math.floor((Date.now() - new Date(fecha).getTime()) / 60_000);
   if (min < 1) return 'recién';
   if (min < 60) return `hace ${min} min`;
@@ -71,6 +71,22 @@ const desde = (fecha: string): string => {
   const dias = Math.floor(horas / 24);
   return dias === 1 ? 'ayer' : `hace ${dias} días`;
 };
+
+/**
+ * Adónde lleva un aviso, según su tipo. Una sola regla para la campana y para el panel de avisos de Mi cola
+ * (2026-12-02): si cada uno decidiera por su lado, el mismo aviso abriría pantallas distintas.
+ */
+export type DestinoDeAviso = 'adn' | 'copy' | 'implementacion' | 'planning' | 'produccion';
+export const llevaA = (aviso: Pick<Notificacion, 'tipo'>): DestinoDeAviso =>
+  aviso.tipo === 'ADN_POR_REVISAR'
+    ? 'adn'
+    : aviso.tipo === 'PLANNING_PARA_COPY'
+      ? 'copy'
+      : aviso.tipo === 'ANUNCIO_DEVUELTO' || aviso.tipo === 'ANUNCIO_CAMBIO'
+        ? 'implementacion'
+        : aviso.tipo.startsWith('PLANNING_')
+          ? 'planning'
+          : 'produccion';
 
 export default function Bandeja({ onIr, onIrAlTablero, onIrAlAdn, onIrAlPlanning, onIrACopy, onIrAImplementacion }: Props) {
   const [abierta, setAbierta] = React.useState(false);
@@ -102,10 +118,11 @@ export default function Bandeja({ onIr, onIrAlTablero, onIrAlAdn, onIrAlPlanning
 
   const abrir = async (aviso: Notificacion) => {
     setAbierta(false);
-    if (aviso.clientId && aviso.tipo === 'ADN_POR_REVISAR' && onIrAlAdn) onIrAlAdn(aviso.clientId);
-    else if (aviso.clientId && aviso.tipo === 'PLANNING_PARA_COPY' && onIrACopy) onIrACopy(aviso.clientId);
-    else if (aviso.clientId && (aviso.tipo === 'ANUNCIO_DEVUELTO' || aviso.tipo === 'ANUNCIO_CAMBIO') && onIrAImplementacion) onIrAImplementacion(aviso.clientId);
-    else if (aviso.clientId && aviso.tipo.startsWith('PLANNING_') && onIrAlPlanning) onIrAlPlanning(aviso.clientId);
+    const destino = llevaA(aviso);
+    if (aviso.clientId && destino === 'adn' && onIrAlAdn) onIrAlAdn(aviso.clientId);
+    else if (aviso.clientId && destino === 'copy' && onIrACopy) onIrACopy(aviso.clientId);
+    else if (aviso.clientId && destino === 'implementacion' && onIrAImplementacion) onIrAImplementacion(aviso.clientId);
+    else if (aviso.clientId && destino === 'planning' && onIrAlPlanning) onIrAlPlanning(aviso.clientId);
     else if (aviso.clientId) onIr({ clientId: aviso.clientId, piezaId: aviso.piezaId });
     if (aviso.leida) return;
     // Optimista: la campana baja al instante y si la llamada falla, el

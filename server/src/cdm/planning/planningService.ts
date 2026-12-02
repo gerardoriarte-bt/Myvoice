@@ -661,6 +661,63 @@ export const sabanasPorAprobarDe = async (tenant: TenantContext) => {
   }));
 };
 
+/** La primera fecha de salida de una sábana: la de su línea más temprana o, sin fechas en las líneas, la de la sábana. */
+const primeraSalida = (lineas: { desde: Date | null }[], desde: Date | null) =>
+  lineas.map(l => (l.desde ?? desde)?.toISOString() ?? null).filter((d): d is string => !!d).sort()[0] ?? desde?.toISOString() ?? null;
+
+/**
+ * «Mi cola» común (2026-12-02): las sábanas de unas marcas que esperan algo, con lo que la plataforma necesita para
+ * decidir de quién es cada cosa —quién la creó, su estado y versión— y cuántas líneas aprobadas no tienen destino ni
+ * la marca «No lleva destino» (lo que Planning pega para Implementación). Lo con el cliente no sale: espera al cliente.
+ */
+export const sabanasParaMiCola = async (tenant: TenantContext, clientIds: string[]) => {
+  if (!clientIds.length) return [];
+  const plannings = await prisma.planning.findMany({
+    where: {
+      workspaceId: tenant.workspaceId,
+      clientId: { in: clientIds },
+      estado: { in: [EstadoPlanning.EN_ARMADO, EstadoPlanning.DEVUELTO, EstadoPlanning.POR_APROBAR, EstadoPlanning.APROBADO] },
+    },
+    select: {
+      id: true,
+      clientId: true,
+      estado: true,
+      version: true,
+      creadoPorId: true,
+      desde: true,
+      campana: { select: { id: true, name: true } },
+      lineas: { select: { desde: true, destino: true, sinDestino: true } },
+    },
+  });
+  return plannings.map(p => {
+    const sinDestino = p.lineas.filter(l => !l.destino && !l.sinDestino);
+    return {
+      planningId: p.id,
+      clientId: p.clientId,
+      campanaId: p.campana.id,
+      campana: p.campana.name,
+      estado: p.estado,
+      version: p.version,
+      creadoPorId: p.creadoPorId,
+      lineas: p.lineas.length,
+      salida: primeraSalida(p.lineas, p.desde),
+      lineasSinDestino: p.estado === EstadoPlanning.APROBADO ? sinDestino.length : 0,
+      salidaSinDestino: primeraSalida(sinDestino, p.desde),
+    };
+  });
+};
+
+/** La primera fecha de salida de cada campaña según su sábana (Mi cola común ordena por ella). Sin sábana, no está. */
+export const salidaDeCampanas = async (tenant: TenantContext, campanaIds: string[]) => {
+  const unicos = [...new Set(campanaIds)];
+  if (!unicos.length) return new Map<string, string | null>();
+  const plannings = await prisma.planning.findMany({
+    where: { workspaceId: tenant.workspaceId, campanaId: { in: unicos } },
+    select: { campanaId: true, desde: true, lineas: { select: { desde: true } } },
+  });
+  return new Map(plannings.map(p => [p.campanaId, primeraSalida(p.lineas, p.desde)]));
+};
+
 /**
  * F4: los pedidos de copy de una marca, es decir, las líneas de sus sábanas aprobadas. Una línea es un pedido:
  * un formato, una etapa, cuántas piezas y el largo de cada texto ya calculado. CDM entrega esto por contrato;

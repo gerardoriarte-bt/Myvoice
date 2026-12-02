@@ -19,6 +19,7 @@ import type {
   WorkspaceDeControl,
   PropuestaDePiezas,
   PorAprobar,
+  MiColaComun,
   AprobadoresDeCampana,
   CampanaConPedidos,
   GruposDeCopy,
@@ -535,6 +536,8 @@ const accion = (id: string, nombre: string, datos: Record<string, unknown>): Pro
 /** Decisión 30: quién aprueba cada campaña (se define en Equipo) y lo que espera tu aprobación. */
 export const aprobacionesApi = {
   porAprobar: (): Promise<PorAprobar> => apiRequest('/por-aprobar'),
+  /** Mi cola común: lo que te toca en los cinco pasos, de todas las marcas, por fecha de salida. */
+  miCola: (): Promise<MiColaComun> => apiRequest('/mi-cola'),
   aprobadores: (projectId: string): Promise<AprobadoresDeCampana> => apiRequest(`/projects/${projectId}/aprobadores`),
 };
 

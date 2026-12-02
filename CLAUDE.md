@@ -262,7 +262,10 @@ from «+ Nueva campaña» in the header selector and carries `modoAprobacion` (`
 function for the campaign's brand (or all brands) decides sábana, copy and pieces; the first one wins. Permissions are
 managed in Equipo, not per campaign (`AprobadorDeCampana` is unused). Ask `server/src/comun/aprobadores.ts` (`apruebaLaCampana`, `quienesAprueban`,
 `SELECT_APROBADORES`) — never compare `responsableId` by hand. `GET /por-aprobar` (`server/src/plataforma/porAprobar.ts`)
-feeds the always-visible «Por aprobar · N» header button. **F4 copy requests** (`GET /copywriting/pedidos`,
+feeds the always-visible «Por aprobar · N» header button. **Mi cola común** (2026-12-02, `plataforma/miColaComun.ts`, `GET /mi-cola`,
+`src/plataforma/MiColaComun.tsx`, «Mi cola · N» in the frame) lists what is yours across the five steps — DNA, sábanas and
+destinations, requests and copy, pieces, ads — asking each module for its part on read (no tables), by launch date, one button per
+row, with the notices panel; a function's work falls to the admins when nobody has it, approving never does. **F4 copy requests** (`GET /copywriting/pedidos`,
 `server/src/plataforma/pedidosDeCopy.ts`): each line of an approved CDM sábana is a request; its state (por escribir →
 en aprobación → listo) is computed on read from `SavedVariation.lineaDePlanningId`, never stored. Only people with the `APROBACION` team function can be
 chosen as responsable or added approver (`elegiblesPara`; anyone, while nobody in the workspace has it). **MV2 · approve by groups**
