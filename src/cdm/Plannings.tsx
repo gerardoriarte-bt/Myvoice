@@ -5,7 +5,7 @@ import { SCREENS } from '../../screens';
 import { cdmApi, libraryApi } from '../../services/api';
 import type { EtapaDeFunnel, MedioDetalle, MedioResumen, PlanningDetalle, PlanningResumen, Project } from '../../types';
 import { nombreDeClase } from './clases';
-import { ZONA_PLATAFORMA } from '../../constants';
+import { zonaPlataforma } from '../../constants';
 import SabanaPorEtapa from './SabanaPorEtapa';
 
 /**
@@ -682,7 +682,7 @@ function UbicacionesDeLinea({
           <span className="font-semibold text-[#1D1D1F]">El pedido a Copywriting:</span>
           {[
             { titulo: null, textos: l.textos.filter(t => t.zona !== 'copyOut') },
-            { titulo: ZONA_PLATAFORMA, textos: l.textos.filter(t => t.zona === 'copyOut') },
+            { titulo: zonaPlataforma(l.medio.clase === 'REDES_SOCIALES'), textos: l.textos.filter(t => t.zona === 'copyOut') },
           ]
             .filter(g => g.textos.length)
             .map(g => (
@@ -741,7 +741,7 @@ function Sabana({
   const textos = (l: Linea) => {
     const arte = l.textos.filter(t => t.zona !== 'copyOut').map(uno).join(' · ');
     const caption = l.textos.filter(t => t.zona === 'copyOut').map(uno).join(' · ');
-    return [arte, caption && `${ZONA_PLATAFORMA}: ${caption}`].filter(Boolean).join(' │ ');
+    return [arte, caption && `${zonaPlataforma(l.medio.clase === 'REDES_SOCIALES')}: ${caption}`].filter(Boolean).join(' │ ');
   };
   // Selección explícita (2026-12-02): mientras se arma, una lista vacía es «sin elegir». En lo ya enviado o aprobado
   // antes de la regla, vacía seguía queriendo decir «todas»: se muestra así.

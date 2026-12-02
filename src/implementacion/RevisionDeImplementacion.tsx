@@ -3,7 +3,7 @@ import { Check, ChevronLeft, ChevronRight, ExternalLink, PenLine, X } from 'luci
 import { reviewApi } from '../../services/api';
 import type { EtapaDeFunnel, ImplementacionEnRevision, ReviewDecision, ReviewSession } from '../../types';
 import { IdentidadDelPortal, PieDelPortal } from '../../components/ui/IdentidadDelPortal';
-import { ZONA_PIEZA, ZONA_PLATAFORMA } from '../../constants';
+import { ZONA_PIEZA, ZONA_PLATAFORMA, esRedSocial, zonaPlataforma } from '../../constants';
 import { PlatformIcon } from '../../components/ui/platformIcons';
 
 /**
@@ -495,7 +495,7 @@ function Detalle({
               <div key={z}>
                 {/* El caption siempre dice que no va en el arte, aunque sea lo único que hay (solo los canales con arte tienen copyOut). */}
                 {(zonas.length > 1 || z === 'copyOut') && (
-                  <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#86868B]">{ZONA[z] ?? ''}</p>
+                  <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#86868B]">{z === 'copyOut' ? zonaPlataforma(esRedSocial(a.platform)) : ZONA[z] ?? ''}</p>
                 )}
                 <div className="space-y-2.5">
                   {a.textos

@@ -164,7 +164,8 @@ Planning or admin); a new version inherits the review of every placement that di
 (2026-12-02): a sábana line whose format has several placements cannot be sent (`enviarPlanning` 409) until it picks them; each
 placement shows its lengths and the request says which one sets each max (`quienFijaElLargo`, the shortest wins). Old sent or approved
 lines with an empty list still mean «all». A text in zona PLATAFORMA (`copyOut`) is the **caption** — what goes in the post, not in the
-art — and every screen groups it under `ZONA_PLATAFORMA` (`constants.ts`), keeping each platform's own name for it.
+art — and every screen groups it apart from the art with `zonaPlataforma(social)` (`constants.ts`): «Caption · va en la publicación»
+for social media, «Va en la plataforma, no en el arte» elsewhere (Google, Meta Ads), keeping each platform's own name for each text.
 
 **A generation is one medium and a number of pieces** (`docs/plan-piezas-por-medio.md`, since
 2026-11-05): «5 carruseles de 6 slides». The director makes one angle per piece; `runGeneration`

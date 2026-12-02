@@ -2,7 +2,7 @@ import React from 'react';
 import { copywritingApi } from '../../services/api';
 import type { ClaveAdn, CampanaConPedidos, Client, ContentDNAProfile, EstadoPedido, EtapaDeFunnel, PedidoDeCopy } from '../../types';
 import EscribirPedido from './EscribirPedido';
-import { ZONA_PLATAFORMA } from '../../constants';
+import { esRedSocial, zonaPlataforma } from '../../constants';
 
 /**
  * Copywriting › Pedidos (F4, 2026-11-20): el copy que pidió CDM, ordenado por estado y por campaña. Cada línea de
@@ -39,7 +39,7 @@ const textos = (p: PedidoDeCopy) => {
       {enArte && caption ? <span className="text-[#C7C7CC]"> │ </span> : null}
       {caption ? (
         <>
-          <span className="font-semibold text-[#6E6E73]">{ZONA_PLATAFORMA}:</span> {caption}
+          <span className="font-semibold text-[#6E6E73]">{zonaPlataforma(esRedSocial(p.canal ?? p.medio))}:</span> {caption}
         </>
       ) : null}
     </>
