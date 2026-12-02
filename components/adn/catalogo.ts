@@ -71,6 +71,7 @@ export const FUENTES: Record<string, string> = {
   pdf: 'manual',
   'copy-aprobado': 'copy aprobado',
   url: 'sitio web',
+  web: 'sitio web',
   entrevista: 'entrevista',
   'copy-rechazado': 'un texto que no sonó a la marca',
 };

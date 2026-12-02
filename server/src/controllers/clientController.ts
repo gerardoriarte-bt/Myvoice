@@ -14,7 +14,7 @@ import {
 } from '../lib/tenancy.js';
 import { normalizarNombre } from '../lib/nombreDeMarca.js';
 import { unirMarcas } from '../services/unirMarcas.js';
-import { entrevistar, preguntasDeEntrevista, proponer, proponerMejora } from '../comun/adn/propuestas.js';
+import { entrevistar, estadoDelAsistente, proponer, proponerDesdeCopyAprobado, proponerDesdeWeb, proponerMejora } from '../comun/adn/propuestas.js';
 import { registrarConsumo } from '../comun/consumoIa.js';
 import { prisma } from '../lib/prisma.js';
 import { claveGuiaDeMarca, storage } from '../lib/storage.js';
@@ -726,11 +726,12 @@ export const unirConOtra = async (req: AuthRequest, res: Response) => {
 };
 
 
-/** «Completar con IA» (2026-11-25): las preguntas de la entrevista para lo que le falta al ADN de la marca. */
+/** «Completar con IA» (2026-11-25): las preguntas de la entrevista y el estado de las otras fuentes. */
 export const getAsistenteAdn = async (req: AuthRequest, res: Response) => {
   try {
     await assertClientInWorkspace(req.tenant!, req.params.id);
-    res.json(await preguntasDeEntrevista(req.params.id));
+    // Desde 2026-12-02 trae también lo de las otras tarjetas (manual leído, copy aprobado, sitio web).
+    res.json(await estadoDelAsistente(req.params.id, req.tenant!.workspaceId));
   } catch (error) {
     handleTenantError(error, res, 'Error al preparar la entrevista');
   }
@@ -744,6 +745,28 @@ export const postAsistenteAdn = async (req: AuthRequest, res: Response) => {
     res.json(await entrevistar(req.params.id, req.body?.respuestas, req.tenant!.userId, req.tenant!.workspaceId));
   } catch (error) {
     handleTenantError(error, res, 'Error al proponer el ADN');
+  }
+};
+
+/** «Completar con IA › Copy aprobado» (2026-12-02): la IA propone voz, reglas y tratamiento desde lo aprobado. Gasta crédito. */
+export const postAsistenteCopyAprobado = async (req: AuthRequest, res: Response) => {
+  try {
+    await assertClientInWorkspace(req.tenant!, req.params.id);
+    await exigirPaso(req.tenant!, 'ADN', req.params.id);
+    res.json(await proponerDesdeCopyAprobado(req.params.id, req.tenant!.userId, req.tenant!.workspaceId));
+  } catch (error) {
+    handleTenantError(error, res, 'Error al proponer el ADN desde el copy aprobado');
+  }
+};
+
+/** «Completar con IA › Sitio web» (2026-12-02): el servidor lee la página (con defensas contra SSRF) y la IA propone. Gasta crédito. */
+export const postAsistenteWeb = async (req: AuthRequest, res: Response) => {
+  try {
+    await assertClientInWorkspace(req.tenant!, req.params.id);
+    await exigirPaso(req.tenant!, 'ADN', req.params.id);
+    res.json(await proponerDesdeWeb(req.params.id, req.body?.url, req.tenant!.userId, req.tenant!.workspaceId));
+  } catch (error) {
+    handleTenantError(error, res, 'Error al proponer el ADN desde el sitio web');
   }
 };
 
