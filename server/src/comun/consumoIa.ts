@@ -10,7 +10,7 @@ import type { UsageEntry } from '../services/pricing.js';
 export const registrarConsumo = async (datos: {
   workspaceId: string;
   clientId?: string | null;
-  etapa: 'asistente-adn' | 'extraccion-pdf' | 'mejora-adn' | 'fingerprint' | 'refinar' | 'generacion-fallida';
+  etapa: 'asistente-adn' | 'adn-copy-aprobado' | 'adn-web' | 'extraccion-pdf' | 'mejora-adn' | 'fingerprint' | 'refinar' | 'generacion-fallida';
   uso: UsageEntry | null;
   autorId?: string | null;
   projectId?: string | null;

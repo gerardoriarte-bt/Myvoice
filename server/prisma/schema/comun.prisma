@@ -155,6 +155,9 @@ model Client {
   brandGuidelinePdfUrl      String?
   brandGuidelineFileName    String?
   brandGuidelineExtractedAt DateTime?
+  /// La página de la marca que leyó «Completar con IA › Sitio web» (2026-12-02): se guarda para precargarla la próxima
+  /// vez. Solo la lee el servidor, con las defensas de `comun/adn/fuenteWeb.ts`.
+  sitioWeb                  String?
   brandKeywords             String?
   brandProhibitions         String?
   brandFingerprint          Json?
@@ -467,7 +470,7 @@ model ConsumoIa {
   id               String   @id @default(uuid())
   workspaceId      String
   clientId         String?
-  /// asistente-adn · extraccion-pdf · mejora-adn · fingerprint · refinar · generacion-fallida
+  /// asistente-adn · extraccion-pdf · mejora-adn · fingerprint · refinar · generacion-fallida · adn-copy-aprobado · adn-web
   etapa            String
   /// La campaña a la que se le carga, cuando hay una (refinar, una generación que falló). NULL = gasto de la marca.
   projectId        String?

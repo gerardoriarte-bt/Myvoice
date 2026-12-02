@@ -415,7 +415,10 @@ products are a limit for the critic and fixer only — in the writer's prompt th
 sections gets byte-identical prompts. **Since 2026-11-25 the ★ sections are mandatory and the AI proposes** (`comun/adn/propuestas.ts`): `buildGenerationContext`
 answers 409 while any ★ section is incomplete (`esencialesQueFaltan`; `GET /clients` carries `adn.esenciales`); «Completar con IA»
 (`/clients/:id/adn/asistente`) asks one question per missing section and the AI drafts only the answered ones; the PDF manual now leaves
-proposals too instead of writing the DNA. Everything lands in `SeccionAdn.propuesta` / IA_PROPUESTA audiences and only counts once
+proposals too instead of writing the DNA. Since 2026-12-02 «Completar con IA» is always visible with four sources: the PDF, the brand's
+approved copy (≥ 8 texts → only voice, style rules and treatment), its website (`comun/adn/fuenteWeb.ts`: http/https on 80/443,
+every resolved IP public, the connection pinned to the validated IP, ≤ 3 redirects each re-validated, 10 s, 1.5 MB; the URL is kept in
+`Client.sitioWeb`) and the interview, now one question at a time. Everything lands in `SeccionAdn.propuesta` / IA_PROPUESTA audiences and only counts once
 someone approves it. Their cost goes to `ConsumoIa` (`comun/consumoIa.ts`), which Control adds to the spend. **Where each text
 comes from** (phase 2): `src/myvoice/trazasDelAdn.ts` maps every hit and critic flag to its DNA section; `ResultadosPorPieza` shows
 «De dónde sale» (the sections that guided the writer, with their state) and each alert with its section, and «¿No suena a la

@@ -242,6 +242,8 @@ export interface Client {
   brandGuidelinePdfUrl?: string;
   brandGuidelineFileName?: string;
   brandGuidelineExtractedAt?: string | number | null;
+  /** La URL que leyó «Completar con IA › Sitio web» (2026-12-02). */
+  sitioWeb?: string | null;
   brandFingerprint?: any;
   brandFingerprintAt?: string | number | null;
   createdAt: number;

@@ -58,6 +58,17 @@ export const NOVEDADES: Novedad[] = [
     ],
   },
   {
+    id: 'completar-adn-con-cuatro-fuentes',
+    fecha: '2026-12-02',
+    titulo: 'Completa el ADN con el sitio web, el copy aprobado o una entrevista de a una pregunta',
+    cambios: [
+      'En el ADN de la marca, «Completar con IA» está siempre a la vista, con cuatro fuentes: el manual en PDF, el copy aprobado, el sitio web y la entrevista.',
+      'Desde el copy aprobado (8 textos o más) la IA propone cómo suena la marca, sus reglas de estilo y el tratamiento; desde el sitio web, la propuesta de valor, los productos, la voz y las audiencias que el sitio describe.',
+      'La entrevista va de a una pregunta, con su avance, y puedes saltar las que no sepas.',
+      'Todo queda como propuesta: no cuenta hasta que alguien lo aprueba en cada sección.',
+    ],
+  },
+  {
     id: 'ubicaciones-explicitas-y-pedido-claro',
     fecha: '2026-12-02',
     titulo: 'La sábana dice de dónde sale cada largo, y el pedido muestra qué se va a escribir',
