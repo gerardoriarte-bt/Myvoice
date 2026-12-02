@@ -94,9 +94,10 @@ export default function Plannings({ marcaId, marcaNombre, campanaId, onAviso }: 
   if (!lista) return <div className="h-48" />;
 
   const grupos: { titulo: string; estados: PlanningResumen['estado'][] }[] = [
+    // Como el `.pen` (P1): lo que espera decisión, lo aprobado y, al final, lo que todavía no se envió.
     { titulo: 'Por aprobar', estados: ['POR_APROBAR', 'CON_EL_CLIENTE'] },
-    { titulo: 'Sin enviar', estados: ['EN_ARMADO', 'DEVUELTO'] },
     { titulo: 'Aprobados', estados: ['APROBADO'] },
+    { titulo: 'Sin enviar', estados: ['EN_ARMADO', 'DEVUELTO'] },
   ];
 
   return (
@@ -634,6 +635,8 @@ function Sabana({
   const [abierta, setAbierta] = React.useState<string | null>(null);
   // P6 (F5): la línea cuyo destino y UTM se están viendo o pegando.
   const [destinoDe, setDestinoDe] = React.useState<string | null>(null);
+  // P5: quién la envió y cuándo (el último envío de esta versión).
+  const envio = p.eventos.filter(e => e.tipo === 'ENVIADO').sort((x, y) => y.fecha.localeCompare(x.fecha))[0];
   const textos = (l: PlanningDetalle['lineas'][number]) =>
     l.textos
       .map(t => `${t.repeticiones > 1 ? `${t.repeticiones} ` : ''}${t.nombre.toLowerCase()}${t.maximo ? ` ${t.maximo}` : ''}`)
@@ -756,7 +759,7 @@ function Sabana({
           <p className="mt-1">
             <strong>Producción</strong> recibe {p.resumen.piezas} piezas con sus medidas, cada una sabiendo su formato y su etapa.
           </p>
-          <p className="mt-2 text-[11.5px] text-[#86868B]">Por ahora a Copywriting le llega un aviso; los pedidos con el largo de cada texto llegan en la próxima entrega.</p>
+          <p className="mt-2 text-[11.5px] text-[#86868B]">A quienes escriben les llega un aviso; a quien la armó, la decisión.</p>
         </div>
         <div className="rounded-[12px] border border-[rgba(0,0,0,0.08)] bg-white p-4">
           <h3 className="text-[13px] font-bold text-[#1D1D1F]">{p.aprueban.length > 1 ? 'La aprueba cualquiera de ellos' : 'La aprueba'}</h3>
@@ -765,8 +768,17 @@ function Sabana({
             {p.campana.modoAprobacion === 'CLIENTE' ? ' · después, el cliente por enlace' : ''}
           </p>
           {p.aprueba && <QuienesAprueban campanaId={p.campana.id} />}
-          {p.estado === 'POR_APROBAR' && !p.puedo.decidir && <p className="mt-2 text-[12.5px] text-amber-700">Enviada: espera a {nombres(p.aprueban)}.</p>}
-          {p.estado === 'APROBADO' && <p className="mt-2 text-[12.5px] font-semibold text-[#047857]">Aprobada.</p>}
+          {envio && p.estado !== 'EN_ARMADO' && (
+            <p className="mt-2 text-[12px] text-[#6E6E73]">
+              Enviada{envio.autor ? ` por ${envio.autor}` : ''} · {new Date(envio.fecha).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
+            </p>
+          )}
+          {p.estado === 'POR_APROBAR' && !p.puedo.decidir && <p className="mt-2 text-[12.5px] text-amber-700">Espera a {nombres(p.aprueban)}.</p>}
+          {p.estado === 'APROBADO' && (
+            <p className="mt-2 text-[12.5px] font-semibold text-[#047857]">
+              Aprobada: Copywriting ya tiene sus {p.resumen.lineas} {p.resumen.lineas === 1 ? 'pedido' : 'pedidos'} de copy.
+            </p>
+          )}
           {p.estado === 'CON_EL_CLIENTE' && (
             <p className="mt-2 text-[12.5px] text-amber-700">
               El equipo la aprobó. Falta el cliente: {p.enlace ? 'el enlace ya está creado.' : 'crea el enlace y compártelo.'}

@@ -263,7 +263,8 @@ feeds the always-visible «Por aprobar · N» header button. **F4 copy requests*
 en aprobación → listo) is computed on read from `SavedVariation.lineaDePlanningId`, never stored. Only people with the `APROBACION` team function can be
 chosen as responsable or added approver (`elegiblesPara`; anyone, while nobody in the workspace has it). **MV2 · approve by groups**
 (2026-11-30, `plataforma/gruposDeCopy.ts` + `myvoice/aprobarPorGrupos.ts`, `GET/POST /campanas/:id/grupos-de-copy`): a
-sábana's pending copy grouped by stage and format, with a 3-piece sample chosen to differ; «Aprobar el grupo» sends only
+sábana's pending copy grouped by stage and format — Copy's «Por grupos» view with a campaign chosen, in three blocks (something to
+look at · ready · approved) — with a 3-piece sample of clean pieces chosen to differ; «Aprobar el grupo» sends only
 the group key and the server approves, through `decidirAprobacion`, every piece with **no marks** — the no-AI checks are
 recomputed with the engine's validators and the request's lengths, and the critic's flags are the ones saved with the
 text (`SavedVariation.marcasDelRevisor`, cleared on edit).

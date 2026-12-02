@@ -1046,8 +1046,12 @@ export interface GruposDeCopy {
     etapa: EtapaDeFunnel;
     medio: string;
     formato: string;
+    lineas: number;
+    /** En piezas, como la sábana: lo que pidió, lo aprobado y lo que espera aprobación. */
+    pedidas: number;
+    aprobadas: number;
     porAprobar: number;
-    limpias: number;
+    limpias: PiezaDelGrupo[];
     muestra: PiezaDelGrupo[];
     marcadas: PiezaDelGrupo[];
   }[];

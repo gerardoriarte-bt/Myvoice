@@ -2,7 +2,6 @@ import React from 'react';
 import { copywritingApi } from '../../services/api';
 import type { ClaveAdn, CampanaConPedidos, Client, ContentDNAProfile, EstadoPedido, EtapaDeFunnel, PedidoDeCopy } from '../../types';
 import EscribirPedido from './EscribirPedido';
-import AprobarPorGrupos from './AprobarPorGrupos';
 
 /**
  * Copywriting › Pedidos (F4, 2026-11-20): el copy que pidió CDM, ordenado por estado y por campaña. Cada línea de
@@ -33,7 +32,8 @@ interface Props {
   briefs: ContentDNAProfile[];
   /** Generar gasta crédito: quien administra o quien tiene la función Copy para la marca (2026-11-23). */
   puedeGenerar: boolean;
-  onVerCopy: (campanaId: string) => void;
+  /** Con `porGrupos`, Copy abre en la vista «Por grupos» (MV2). */
+  onVerCopy: (campanaId: string, porGrupos?: boolean) => void;
   onAviso: (mensaje: string, tipo: 'success' | 'error' | 'info' | 'warning') => void;
   onIrAlAdn?: (clave: ClaveAdn) => void;
 }
@@ -44,8 +44,6 @@ export default function PedidosDeCopy({ marcaId, marcas, briefs, puedeGenerar, o
   const [pestana, setPestana] = React.useState<EstadoPedido>('POR_ESCRIBIR');
   // El pedido que se está escribiendo en su tarjeta. Sigue abierto aunque cambie de estado al guardar.
   const [escribiendo, setEscribiendo] = React.useState<string | null>(null);
-  // MV2: la campaña que se está aprobando por grupos (reemplaza la lista; «← Pedidos» vuelve).
-  const [porGrupos, setPorGrupos] = React.useState<string | null>(null);
 
   const leer = React.useCallback(() => {
     copywritingApi
@@ -60,18 +58,6 @@ export default function PedidosDeCopy({ marcaId, marcas, briefs, puedeGenerar, o
 
   if (error) return <p className="text-[13px] text-red-600">{error}</p>;
   if (!campanas) return <div className="h-48" />;
-  if (porGrupos)
-    return (
-      <AprobarPorGrupos
-        campanaId={porGrupos}
-        onVolver={() => {
-          setPorGrupos(null);
-          leer();
-        }}
-        onVerCopy={onVerCopy}
-        onAviso={onAviso}
-      />
-    );
 
   const todos = campanas.flatMap(c => c.lineas);
   const cuantos = (e: EstadoPedido) => todos.filter(l => l.estado === e).length;
@@ -126,7 +112,7 @@ export default function PedidosDeCopy({ marcaId, marcas, briefs, puedeGenerar, o
                 {c.lineas.some(l => l.estado === 'EN_APROBACION') && (
                   <button
                     type="button"
-                    onClick={() => setPorGrupos(c.campana.id)}
+                    onClick={() => onVerCopy(c.campana.id, true)}
                     className="rounded-lg border border-[rgba(0,0,0,0.12)] bg-white px-3 py-1.5 text-[12px] font-semibold text-[#1D1D1F] hover:bg-[#F5F5F7]"
                   >
                     Aprobar por grupos

@@ -39,15 +39,22 @@ const armarGrupos = async (tenant: TenantContext, campanaId: string) => {
   ]);
   const lineaDe = new Map(lineas.map(l => [l.id, l]));
 
-  // Un grupo es una etapa y un formato (de un medio): puede juntar más de una línea.
-  const grupos = new Map<string, { clave: string; etapa: string; medio: string; formato: string; piezas: PiezaDelGrupo[] }>();
-  for (const p of piezas) {
-    const l = lineaDe.get(p.lineaId)!;
-    const clave = `${l.etapa}|${l.medio}|${l.formato}`;
-    const g = grupos.get(clave) ?? { clave, etapa: l.etapa, medio: l.medio, formato: l.formato, piezas: [] };
-    g.piezas.push(p);
+  // Un grupo es una etapa y un formato (de un medio): puede juntar más de una línea. Se arma desde las líneas, no
+  // desde lo pendiente, para que un grupo ya aprobado siga en la pantalla (bloque «Aprobados»).
+  const grupos = new Map<
+    string,
+    { clave: string; etapa: string; medio: string; formato: string; lineas: number; pedidas: number; aprobadas: number; piezas: PiezaDelGrupo[] }
+  >();
+  const claveDe = (l: { etapa: string; medio: string; formato: string }) => `${l.etapa}|${l.medio}|${l.formato}`;
+  for (const l of lineas) {
+    const clave = claveDe(l);
+    const g = grupos.get(clave) ?? { clave, etapa: l.etapa, medio: l.medio, formato: l.formato, lineas: 0, pedidas: 0, aprobadas: 0, piezas: [] };
+    g.lineas++;
+    g.pedidas += l.piezas;
+    g.aprobadas += Math.min(avance.get(l.id)?.aprobadas ?? 0, l.piezas);
     grupos.set(clave, g);
   }
+  for (const p of piezas) grupos.get(claveDe(lineaDe.get(p.lineaId)!))!.piezas.push(p);
 
   return {
     campana: {
@@ -70,6 +77,7 @@ const armarGrupos = async (tenant: TenantContext, campanaId: string) => {
       };
     }).filter(e => e.pedidas > 0),
     grupos: [...grupos.values()]
+      .filter(g => g.piezas.length > 0 || g.aprobadas > 0)
       .map(g => {
         const limpias = g.piezas.filter(p => !p.marcada);
         return {
@@ -77,8 +85,12 @@ const armarGrupos = async (tenant: TenantContext, campanaId: string) => {
           etapa: g.etapa,
           medio: g.medio,
           formato: g.formato,
+          lineas: g.lineas,
+          pedidas: g.pedidas,
+          aprobadas: g.aprobadas,
           porAprobar: g.piezas.length,
-          limpias: limpias.length,
+          // Todas las limpias van completas: «Ver todos» las abre antes de aprobar.
+          limpias,
           muestra: muestraDistinta(limpias),
           // Lo marcado se revisa de a uno: va completo.
           marcadas: g.piezas.filter(p => p.marcada),
@@ -86,8 +98,7 @@ const armarGrupos = async (tenant: TenantContext, campanaId: string) => {
           idsLimpios: limpias.flatMap(p => p.textos.map(t => t.id)),
         };
       })
-      // Primero lo que tiene algo que mirar; después, en el orden de las etapas.
-      .sort((a, b) => Number(b.marcadas.length > 0) - Number(a.marcadas.length > 0) || ETAPAS.indexOf(a.etapa) - ETAPAS.indexOf(b.etapa)),
+      .sort((a, b) => ETAPAS.indexOf(a.etapa) - ETAPAS.indexOf(b.etapa)),
   };
 };
 
@@ -116,10 +127,10 @@ export const aprobarGrupo = async (req: AuthRequest, res: Response) => {
         403
       );
     const grupo = grupos.find(g => g.clave === clave);
-    if (!grupo) throw new TenantError('Ese grupo ya no tiene nada por aprobar', 404);
-    if (!grupo.limpias) throw new TenantError('Todo lo de este grupo tiene algo que mirar: revísalo de a uno', 409);
+    if (!grupo || !grupo.porAprobar) throw new TenantError('Ese grupo ya no tiene nada por aprobar', 404);
+    if (!grupo.limpias.length) throw new TenantError('Todo lo de este grupo tiene algo que mirar: revísalo de a uno', 409);
     const r = await decidirAprobacion(req.tenant!, grupo.idsLimpios, true);
-    res.json({ piezas: grupo.limpias, textos: r.aplicados.length, rechazados: r.rechazados, quedanMarcadas: grupo.marcadas.length });
+    res.json({ piezas: grupo.limpias.length, textos: r.aplicados.length, rechazados: r.rechazados, quedanMarcadas: grupo.marcadas.length });
   } catch (error) {
     handleTenantError(error, res, 'Error al aprobar el grupo');
   }

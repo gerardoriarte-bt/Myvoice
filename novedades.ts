@@ -52,9 +52,9 @@ export const NOVEDADES: Novedad[] = [
     fecha: '2026-11-30',
     titulo: 'Aprueba el copy de una sábana grande por grupos',
     cambios: [
-      'En Pedidos, «Aprobar por grupos» junta el copy por aprobar de la campaña por etapa y formato, con el avance de cada etapa.',
+      'En Copy, con una campaña elegida, «Por grupos» junta el copy por aprobar de su sábana por etapa y formato, con el avance de cada etapa. «Aprobar por grupos» en Pedidos te lleva ahí.',
       'Cada grupo muestra tres piezas elegidas para que se vean distintas; si están bien, apruebas el grupo entero.',
-      'Lo que tiene marcas (largo, prohibiciones, tratamiento, ADN o revisor) nunca se aprueba así: queda abajo para revisarlo de a uno en Copy.',
+      'Primero van los grupos con algo que mirar, después los listos para aprobar y, plegados, los aprobados. Lo que tiene alertas (largo, prohibiciones, tratamiento, ADN o revisor) nunca se aprueba así: se revisa de a uno.',
     ],
   },
   {
