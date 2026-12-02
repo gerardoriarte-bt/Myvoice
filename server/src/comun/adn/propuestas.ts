@@ -338,8 +338,8 @@ ${unicos.length} textos aprobados (medio entre corchetes):
 ${unicos.map((t, i) => `${i + 1}. [${t.platform}] ${t.content.replace(/\s+/g, ' ').slice(0, 400)}`).join('\n')}
 
 Devuelve un JSON con estas claves (omite la que no puedas sostener con los textos):
-- "voz": la personalidad y el tono que se repiten, en 2 o 3 frases concretas (qué sí y qué no hace).
-- "reglasDeEstilo": las reglas de escritura que se cumplen en casi todos los textos, una por línea: uso de emojis (cuántos, dónde), signos (¡! ¿?), mayúsculas, cómo se escriben los precios y las cifras, largo de las frases. Solo lo que ves.
+- "voz": la personalidad y el tono que se repiten, en 2 o 3 frases concretas sobre la marca («La marca habla…»: qué sí y qué no hace).
+- "reglasDeEstilo": las reglas de escritura que se cumplen en casi todos los textos, una por línea: uso de emojis (cuántos, dónde), signos (¡! ¿?), mayúsculas, cómo se escriben los precios y las cifras, largo de las frases. Solo lo que ves. Escribe cada regla como instrucción para quien redacta («Sin signos de exclamación», «Máximo un emoji, al final»), sin hablar de los textos analizados: nada de «en el corpus», «aparece en el texto 8» ni conteos.
 - "tratamiento": "TU", "USTED" o "VOS" SOLO si casi todos los textos que le hablan al cliente usan el mismo; si hay mezcla o no se nota, omite la clave.`
   );
   return proponer(
@@ -377,7 +377,7 @@ PAGINA>>>
 Devuelve un JSON con estas claves; omite la que la página no sostenga:
 - "propuestaDeValor": qué resuelve la marca y por qué la eligen, en 1 o 2 frases, según la página.
 - "productos": los productos o servicios que nombra, uno por línea, con lo que los distingue si la página lo dice.
-- "voz": cómo suena la página (personalidad y tono), en 2 o 3 frases concretas.
+- "voz": cómo suena la marca según la página (personalidad y tono), en 2 o 3 frases concretas que empiezan por «La marca…»; nunca «La página…».
 - "audiencias": SOLO si la página describe a quién le habla: lista de { "nombre", "quienEs", "queLeImporta", "queLaFrena", "comoHabla" } (frases cortas; deja "" lo que la página no diga).`
   );
   const audiencias = Array.isArray(r.audiencias)
