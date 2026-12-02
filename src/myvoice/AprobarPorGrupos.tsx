@@ -174,6 +174,18 @@ export default function AprobarPorGrupos({ campanaId, onDeAUno, onAviso }: Props
   const secundario = 'rounded-lg border border-[rgba(0,0,0,0.12)] bg-white px-3 py-1.5 text-[12px] font-semibold text-[#1D1D1F] hover:bg-[#F5F5F7]';
   const rotulo = 'text-[11px] font-semibold uppercase tracking-[0.08em]';
 
+  // Sin sábana no hay grupos: solo se dice que se aprueba de a uno (2026-12-02, recorrido en producción: salía
+  // «0 piezas en 0 líneas · 0 etapas» y el aviso del cliente).
+  if (!grupos.length && !etapas.length)
+    return (
+      <div className="rounded-[12px] border border-dashed border-[rgba(0,0,0,0.12)] bg-white px-6 py-10 text-center text-[13px] text-[#6E6E73]">
+        Esta campaña no tiene copy de una sábana: se aprueba de a uno.
+        <button type="button" onClick={() => onDeAUno(false)} className="ml-2 font-semibold text-[#1D1D1F] underline">
+          Ir a «De a uno»
+        </button>
+      </div>
+    );
+
   return (
     <div className="space-y-5">
       <p className="text-[12.5px] text-[#6E6E73]">

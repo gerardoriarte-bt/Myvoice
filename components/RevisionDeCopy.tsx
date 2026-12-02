@@ -5,7 +5,7 @@ import { reviewApi } from '../services/api';
 import { nombreDePieza, nombreDePiezas } from '../piezas';
 import { PlatformIcon } from './ui/platformIcons';
 import { IdentidadDelPortal, PieDelPortal } from './ui/IdentidadDelPortal';
-import { ZONA_PIEZA, ZONA_PLATAFORMA } from '../constants';
+import { ZONA_PIEZA, ZONA_PLATAFORMA, esRedSocial, zonaPlataforma } from '../constants';
 
 /**
  * La ronda de copy del portal, para el cliente (Gerardo, 2026-11-23). Antes cada texto era una tarjeta con su
@@ -251,7 +251,7 @@ export default function RevisionDeCopy({ token, sesion, onEnviada, onError }: Pr
                       <div key={z}>
                         {/* El caption siempre dice que no va en el arte, aunque sea lo único que hay (solo los canales con arte tienen copyOut). */}
                         {(zonas.length > 1 || z === 'copyOut') && (
-                          <p className="mb-2 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#86868B]">{ZONA[z] ?? ''}</p>
+                          <p className="mb-2 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#86868B]">{z === 'copyOut' ? zonaPlataforma(esRedSocial(m.platform)) : ZONA[z] ?? ''}</p>
                         )}
                         <div className="space-y-3">
                           {lugares

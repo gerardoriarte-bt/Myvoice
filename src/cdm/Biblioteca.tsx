@@ -1,7 +1,7 @@
 import React from 'react';
 import { AlertTriangle, ArrowLeft, CheckCircle2, ChevronDown, Circle, MessageSquareWarning } from 'lucide-react';
 import { SCREENS } from '../../screens';
-import { ZONA_INDICACION, ZONA_PIEZA, ZONA_PLATAFORMA } from '../../constants';
+import { ZONA_INDICACION, ZONA_PIEZA, ZONA_PLATAFORMA, zonaPlataforma } from '../../constants';
 import { cdmApi } from '../../services/api';
 import type { MedioDetalle, MedioResumen, RevisionDeUbicacion } from '../../types';
 import CargarPlanilla from './CargarPlanilla';
@@ -367,7 +367,7 @@ function Medio({
                 return (
                 <div key={zonaDeCampo} className="mt-3 border-t border-[rgba(0,0,0,0.06)] pt-2">
                   <div className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[#86868B]">
-                    {zonaDeCampo === 'PIEZA' ? ZONA_PIEZA : ZONA_PLATAFORMA}
+                    {zonaDeCampo === 'PIEZA' ? ZONA_PIEZA : zonaPlataforma(medio.clase === 'REDES_SOCIALES')}
                   </div>
                   <ul className="mt-1 space-y-1">
                     {deZona.map(c => (
