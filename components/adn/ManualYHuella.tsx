@@ -112,7 +112,8 @@ export default function ManualYHuella({
 
   return (
     <div className={enFila ? 'grid items-start gap-4 lg:grid-cols-2' : 'space-y-4'}>
-      <div className="bg-white rounded-xl p-5 border border-gray-200 shadow-sm space-y-3">
+      {/* «Completar con IA › Manual PDF» trae aquí (2026-12-02). */}
+      <div id="adn-manual-pdf" className="bg-white rounded-xl p-5 border border-gray-200 shadow-sm space-y-3">
          <div>
             <h4 className="text-[13px] font-medium text-gray-900">Manual de Marca</h4>
             <p className="text-[11px] text-gray-500 mt-0.5">

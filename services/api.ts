@@ -282,11 +282,24 @@ export const clientApi = {
   confirmarAdn: (id: string) => apiRequest(`/clients/${id}/adn/confirmar`, { method: 'POST' }),
   /** ADN 2.0 (docs/plan-adn-2.md): el ADN resuelto con su completitud y lo de cada sección. */
   adn: (id: string) => apiRequest(`/clients/${id}/adn`),
-  /** «Completar con IA» (2026-11-25): las preguntas de la entrevista para lo que falta del ADN. */
-  preguntasAdn: (
+  /**
+   * «Completar con IA» (2026-11-25): las preguntas de la entrevista para lo que falta del ADN y, desde el 2026-12-02, lo
+   * de las otras tarjetas (manual leído, copy aprobado, sitio web).
+   */
+  asistenteAdn: (
     id: string
-  ): Promise<{ clave: string; seccion: string; pregunta: string; ayuda: string; opciones?: { valor: string; nombre: string }[] }[]> =>
-    apiRequest(`/clients/${id}/adn/asistente`),
+  ): Promise<{
+    preguntas: { clave: string; seccion: string; pregunta: string; ayuda: string; opciones?: { valor: string; nombre: string }[] }[];
+    pdf: { archivo: string | null; leidoEn: string } | null;
+    copyAprobado: { textos: number; minimo: number };
+    sitioWeb: string | null;
+  }> => apiRequest(`/clients/${id}/adn/asistente`),
+  /** «Completar con IA › Copy aprobado»: voz, reglas de estilo y tratamiento observados en lo aprobado. Gasta crédito. */
+  copyAprobadoAdn: (id: string): Promise<{ secciones: string[]; audiencias: number }> =>
+    apiRequest(`/clients/${id}/adn/asistente/copy-aprobado`, { method: 'POST' }),
+  /** «Completar con IA › Sitio web»: el servidor lee la página y la IA propone lo que dice. Gasta crédito. */
+  webAdn: (id: string, url: string): Promise<{ secciones: string[]; audiencias: number }> =>
+    apiRequest(`/clients/${id}/adn/asistente/web`, { method: 'POST', body: JSON.stringify({ url }) }),
   /** «¿No suena a la marca?»: la IA propone la sección del ADN corregida desde un texto rechazado. Gasta crédito. */
   mejoraAdn: (
     id: string,

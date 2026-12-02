@@ -1,5 +1,5 @@
 import React from 'react';
-import EntrevistaAdn from './EntrevistaAdn';
+import CompletarConIa from './CompletarConIa';
 import { ArrowUpRight, Check, Lock, Pencil, Sparkles, Star } from 'lucide-react';
 import type { AdnDeMarca as Adn, ClaveAdn, ContenidoSeccionAdn } from '../../types';
 import { clientApi } from '../../services/api';
@@ -88,8 +88,7 @@ const AdnDeMarca: React.FC<Props> = ({ clientId, marca, madreDeclarada, submarca
   const [error, setError] = React.useState<string | null>(null);
   const [edicion, setEdicion] = React.useState<Edicion | null>(null);
   const [ocupado, setOcupado] = React.useState<string | null>(null);
-  /** «Completar con IA»: la entrevista abierta y lo que dejó propuesto (2026-11-25). */
-  const [entrevista, setEntrevista] = React.useState(false);
+  /** «Completar con IA»: lo que dejó propuesto la última fuente (2026-11-25; cuatro fuentes desde 2026-12-02). */
   const [propuestoAhora, setPropuestoAhora] = React.useState<string | null>(null);
 
   const cargar = React.useCallback(
@@ -364,6 +363,26 @@ const AdnDeMarca: React.FC<Props> = ({ clientId, marca, madreDeclarada, submarca
     );
   };
 
+  /**
+   * Una fuente de «Completar con IA» terminó: se avisa cuántas propuestas dejó, se relee el ADN y se abre la primera,
+   * para revisarlas de una vez.
+   */
+  const alProponer = async (r: { secciones: string[]; audiencias: number }) => {
+    const total = r.secciones.length + r.audiencias;
+    setPropuestoAhora(
+      total
+        ? `La IA dejó ${total} ${total === 1 ? 'propuesta' : 'propuestas'}: revísalas en cada sección; no cuentan hasta que las apruebes.${r.audiencias ? ' Las audiencias propuestas están en su sección.' : ''}`
+        : 'La IA no encontró nada nuevo que proponer con esa fuente.'
+    );
+    const nuevo = (await clientApi.adn(clientId).catch(() => null)) as Adn | null;
+    if (nuevo) {
+      setAdn(nuevo);
+      onCambio?.();
+      const primera = r.secciones.find(c => (nuevo.filas as Record<string, { propuesta?: unknown } | undefined>)[c]?.propuesta);
+      if (primera) setEdicion({ tipo: 'propuesta', clave: primera as never });
+    }
+  };
+
   const enEdicion = edicion?.tipo === 'seccion' || edicion?.tipo === 'propuesta' ? seccionDe(edicion.clave) : null;
   const filaPropuesta = edicion?.tipo === 'propuesta' ? adn.filas[edicion.clave] : null;
 
@@ -417,15 +436,6 @@ const AdnDeMarca: React.FC<Props> = ({ clientId, marca, madreDeclarada, submarca
             )}
           </p>
         </div>
-        {!completitud.apta && !soloLectura && (
-          <button
-            type="button"
-            onClick={() => setEntrevista(true)}
-            className="flex shrink-0 items-center gap-1.5 rounded-lg bg-violet-600 px-3.5 py-2 text-[12.5px] font-semibold text-white hover:bg-violet-700"
-          >
-            <Sparkles className="h-4 w-4" /> Completar con IA
-          </button>
-        )}
         <p className="hidden w-[220px] shrink-0 text-right text-[11.5px] leading-relaxed text-gray-500 md:block">
           {madre
             ? `Submarca de ${madre.name}: hereda su ADN confirmado.`
@@ -438,33 +448,11 @@ const AdnDeMarca: React.FC<Props> = ({ clientId, marca, madreDeclarada, submarca
         </p>
       </div>
 
+      {/* Siempre a la vista, no solo cuando falta (frame Uno1D, 2026-12-02): las cuatro fuentes dejan propuestas. */}
+      {!soloLectura && <CompletarConIa clientId={clientId} marca={marca} recarga={adn} onPropuesto={alProponer} />}
+
       {error && <p className="text-[12px] text-red-600">{error}</p>}
       {propuestoAhora && <p className="rounded-lg bg-violet-50 px-3 py-2 text-[12.5px] text-violet-900">{propuestoAhora}</p>}
-      {entrevista && (
-        <EntrevistaAdn
-          clientId={clientId}
-          marca={marca}
-          onCerrar={() => setEntrevista(false)}
-          onPropuesto={async r => {
-            setEntrevista(false);
-            const total = r.secciones.length + r.audiencias;
-            setPropuestoAhora(
-              total
-                ? `La IA dejó ${total} ${total === 1 ? 'propuesta' : 'propuestas'}. Revísalas una por una: apruébalas, corrígelas o descártalas.${r.audiencias ? ' Las audiencias propuestas están en su sección.' : ''}`
-                : 'La IA no tuvo nada nuevo que proponer con esas respuestas.'
-            );
-            // Se relee y se abre la primera propuesta, para revisarlas de una vez.
-            const nuevo = (await clientApi.adn(clientId).catch(() => null)) as Adn | null;
-            if (nuevo) {
-              setAdn(nuevo);
-              onCambio?.();
-              const primera = r.secciones.find(c => (nuevo.filas as Record<string, { propuesta?: unknown } | undefined>)[c]?.propuesta);
-              if (primera) setEdicion({ tipo: 'propuesta', clave: primera as never });
-            }
-          }}
-        />
-      )}
-
       {GRUPOS.map(g => (
         <section key={g.id}>
           <h4 className="mb-2 flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-gray-500">
