@@ -1013,6 +1013,33 @@ export interface PorAprobar {
   total: number;
 }
 
+/** Mi cola común (2026-12-02): lo que te toca en los cinco pasos, de todas las marcas. Ver server/src/plataforma/miColaComun.ts. */
+export type PasoDeCola = 1 | 2 | 3 | 4 | 5;
+export interface ItemDeCola {
+  paso: PasoDeCola;
+  clave: string;
+  que: string;
+  /** «Campaña · Marca · detalle»; la fecha la pone la pantalla. */
+  contexto: string;
+  campana: string | null;
+  marca: string;
+  /** La fecha de salida (ISO); null = sin fecha. */
+  fecha: string | null;
+  accion: {
+    texto: string;
+    pantalla: 'adn' | 'plannings' | 'pedidos' | 'saved' | 'produccion' | 'loMio' | 'implementacion';
+    clientId: string;
+    campanaId?: string | null;
+    extra?: { piezaId?: string; clave?: string };
+  };
+}
+export interface MiColaComun {
+  quien: { nombre: string; hace: string[] };
+  items: ItemDeCola[];
+  porPaso: Record<PasoDeCola, number>;
+  total: number;
+}
+
 /** F4: un pedido de copy, es decir, una línea de una sábana aprobada de CDM. El estado se calcula al leer. */
 export type EstadoPedido = 'POR_ESCRIBIR' | 'EN_APROBACION' | 'LISTO';
 

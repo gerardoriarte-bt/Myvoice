@@ -17,6 +17,7 @@ import * as bibliotecaController from '../cdm/biblioteca/bibliotecaController.js
 import * as planningController from '../cdm/planning/planningController.js';
 import * as aprobadoresController from '../comun/aprobadoresController.js';
 import { porAprobar } from '../plataforma/porAprobar.js';
+import { miColaComun } from '../plataforma/miColaComun.js';
 import * as procesoController from '../plataforma/procesoController.js';
 import * as anunciosController from '../implementacion/anunciosController.js';
 import { pedidos as pedidosDeCopy } from '../plataforma/pedidosDeCopy.js';
@@ -180,6 +181,8 @@ router.get('/projects', ...inWorkspace, savedController.getProjects);
 // Decisión 30: quién aprueba la campaña (desde Equipo) y todo lo que espera tu aprobación.
 router.get('/projects/:id/aprobadores', ...inWorkspace, aprobadoresController.listar);
 router.get('/por-aprobar', ...inWorkspace, porAprobar);
+// Mi cola común (2026-12-02): lo que te toca en los cinco pasos, de todas las marcas, por fecha de salida.
+router.get('/mi-cola', ...inWorkspace, miColaComun);
 // F4: los pedidos de copy que llegan de CDM, por campaña y estado.
 router.get('/copywriting/pedidos', ...inWorkspace, pedidosDeCopy);
 // F5 · Implementación: los anuncios por montar, montar, devolver con novedad y el destino sin sábana.

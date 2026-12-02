@@ -21,7 +21,7 @@ import { createHash } from 'node:crypto';
 import { Prisma, PiezaEstado, PiezaTipo, RondaRevision, WorkspaceRole } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import { TenantContext, TenantError } from '../lib/tenancy.js';
-import { SELECT_APROBADORES } from '../comun/aprobadores.js';
+import { SELECT_APROBADORES, campanasQueApruebo } from '../comun/aprobadores.js';
 import { guardarVersion, medidasDelFormato, urlDeSnapshot, ArchivoSubido } from './piezaArchivo.js';
 import { auditarEnSegundoPlano } from './auditoriaService.js';
 import { exigir, permisosDe, AccionConPermiso, Persona } from './permisosPieza.js';
@@ -1350,6 +1350,34 @@ export const piezasPorDecidirDe = async (tenant: TenantContext) => {
       clientId: p.clientId,
       marca: p.client?.name ?? null,
     }));
+};
+
+/**
+ * «Mi cola» común (2026-12-02): lo de Producción que le toca a quien mira y no es decidir (eso es
+ * `piezasPorDecidirDe`): diseñar lo que tiene asignado y asignar lo que espera diseñador en las campañas que aprueba
+ * (asignar es del responsable, `permisosPieza.ts`).
+ */
+export const piezasPorHacerDe = async (tenant: TenantContext) => {
+  const select = { id: true, clientId: true, client: { select: { name: true } }, project: { select: { id: true, name: true } } } as const;
+  const [asignadas, porAsignar] = await Promise.all([
+    prisma.pieza.findMany({
+      where: { workspaceId: tenant.workspaceId, canceladaEn: null, estado: PiezaEstado.EN_DISENO, asignadaAId: tenant.userId },
+      select,
+    }),
+    prisma.pieza.findMany({
+      where: { workspaceId: tenant.workspaceId, canceladaEn: null, estado: PiezaEstado.POR_ASIGNAR, project: await campanasQueApruebo(tenant) },
+      select,
+    }),
+  ]);
+  const forma = (tarea: 'disenar' | 'asignar') => (p: (typeof asignadas)[number]) => ({
+    piezaId: p.id,
+    tarea,
+    clientId: p.clientId,
+    marca: p.client?.name ?? null,
+    campanaId: p.project?.id ?? null,
+    campana: p.project?.name ?? null,
+  });
+  return [...asignadas.map(forma('disenar')), ...porAsignar.map(forma('asignar'))];
 };
 
 /**

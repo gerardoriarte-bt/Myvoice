@@ -48,6 +48,16 @@ export interface Novedad {
 
 export const NOVEDADES: Novedad[] = [
   {
+    id: 'mi-cola-comun',
+    fecha: '2026-12-02',
+    titulo: 'Mi cola: todo lo que te toca, en los cinco pasos',
+    cambios: [
+      '«Mi cola · N», arriba junto a «Por aprobar», junta lo que te toca en todas tus marcas: completar el ADN, armar o aprobar sábanas, pegar destinos, escribir pedidos, aprobar copy, hacer o revisar piezas y montar anuncios.',
+      'Va ordenada por fecha de salida, se filtra por paso y cada fila tiene un solo botón que te lleva a donde se hace.',
+      'A la derecha, tus avisos, con «Marcar todo como leído».',
+    ],
+  },
+  {
     id: 'ubicaciones-explicitas-y-pedido-claro',
     fecha: '2026-12-02',
     titulo: 'La sábana dice de dónde sale cada largo, y el pedido muestra qué se va a escribir',
