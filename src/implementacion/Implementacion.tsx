@@ -263,10 +263,13 @@ export function Detalle({
   a,
   onCambio,
   onAviso,
+  alMontar,
 }: {
   a: AnuncioParaMontar;
   onCambio: (a: AnuncioParaMontar) => void;
   onAviso: (mensaje: string, tipo: 'success' | 'error' | 'info' | 'warning') => void;
+  /** «Marcar montado y seguir» (Mi cola): después de montarlo, quien abre el detalle pasa al siguiente. */
+  alMontar?: (a: AnuncioParaMontar) => void;
 }) {
   const [modo, setModo] = React.useState<'ver' | 'montar' | 'devolver' | 'destino'>('ver');
   const [plataforma, setPlataforma] = React.useState(PLATAFORMA[a.platform] ?? '');
@@ -278,12 +281,14 @@ export function Detalle({
   const [utm, setUtm] = React.useState(a.utm ?? '');
   const [ocupado, setOcupado] = React.useState(false);
 
-  const hacer = async (accion: () => Promise<AnuncioParaMontar>, aviso: string) => {
+  const hacer = async (accion: () => Promise<AnuncioParaMontar>, aviso: string, despues?: (a: AnuncioParaMontar) => void) => {
     setOcupado(true);
     try {
-      onCambio(await accion());
+      const nuevo = await accion();
+      onCambio(nuevo);
       setModo('ver');
       onAviso(aviso, 'success');
+      despues?.(nuevo);
     } catch (err) {
       onAviso(err instanceof Error ? err.message : 'No se pudo guardar', 'error');
     } finally {
@@ -438,6 +443,7 @@ export function Detalle({
                 className="rounded-lg bg-[#0E7490] px-3 py-2 text-[13px] font-semibold text-white hover:bg-cyan-800 disabled:opacity-40"
               >
                 {a.accion === 'publicar' ? 'Marcar publicado' : 'Marcar montado'}
+                {alMontar ? ' y seguir' : ''}
               </button>
             )}
             {a.estado !== 'POR_APROBAR' && a.estado !== 'CON_EL_CLIENTE' && (
@@ -471,10 +477,16 @@ export function Detalle({
               <button
                 type="button"
                 disabled={ocupado || !plataforma.trim() || !idEnPlataforma.trim()}
-                onClick={() => void hacer(() => implementacionApi.montar(a.id, { plataforma, idEnPlataforma, montadoEn: fecha }), a.accion === 'publicar' ? 'Publicación registrada' : 'Anuncio montado')}
+                onClick={() =>
+                  void hacer(
+                    () => implementacionApi.montar(a.id, { plataforma, idEnPlataforma, montadoEn: fecha }),
+                    a.accion === 'publicar' ? 'Publicación registrada' : 'Anuncio montado',
+                    alMontar
+                  )
+                }
                 className="rounded-lg bg-[#0E7490] px-3 py-1.5 text-[12px] font-semibold text-white disabled:opacity-40"
               >
-                Guardar
+                {alMontar ? 'Guardar y seguir' : 'Guardar'}
               </button>
               <button type="button" onClick={() => setModo('ver')} className="text-[12px] text-[#6E6E73]">
                 Cancelar

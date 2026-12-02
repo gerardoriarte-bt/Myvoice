@@ -86,6 +86,19 @@ export const zonaDe = (platformId: string, slotId?: string | null): ZonaSlot => 
   return (slotId ? getSlotSpec(platformId, slotId)?.zona : undefined) ?? "pieza";
 };
 
+/**
+ * Los textos que escribe un canal (id, nombre y zona), sin los de legado ni las indicaciones: lo que una planilla de
+ * CDM puede pedirle. CDM no importa My Voice; la plataforma se lo registra al arrancar (`registrarTextosDelCanal`).
+ * null si el canal no es del motor.
+ */
+export const textosDelCanal = (platformId: string): { clave: string; nombre: string; zona: ZonaSlot }[] | null => {
+  const spec = getChannelSpec(platformId);
+  if (!spec) return null;
+  return spec.slots
+    .filter(s => !s.legado && zonaDe(platformId, s.id) !== "indicacion")
+    .map(s => ({ clave: s.id, nombre: s.label, zona: zonaDe(platformId, s.id) }));
+};
+
 export const esCarrusel = (platformId: string): boolean => platformId === instagramCarrusel.id;
 
 /** Las slides pedidas, dentro del rango del carrusel. */

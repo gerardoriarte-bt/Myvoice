@@ -48,6 +48,33 @@ export interface Novedad {
 
 export const NOVEDADES: Novedad[] = [
   {
+    id: 'ubicaciones-explicitas-y-pedido-claro',
+    fecha: '2026-12-02',
+    titulo: 'La sábana dice de dónde sale cada largo, y el pedido muestra qué se va a escribir',
+    cambios: [
+      'En la sábana, cada ubicación muestra sus largos y el pedido dice qué ubicación fija cada uno. Una línea con varias ubicaciones no se envía hasta que eliges en cuáles sale.',
+      'Quien aprueba la sábana la ve agrupada por etapa, igual que el cliente, con quién la envió y cuándo.',
+      'Al escribir un pedido, primero ves lo ya decidido, los largos y el ADN; el copy se escribe cuando lo confirmas.',
+      'El caption va aparte de los textos del arte, con el nombre que le da cada plataforma: es lo que va en la publicación.',
+    ],
+  },
+  {
+    id: 'mi-cola-de-quien-depende',
+    fecha: '2026-12-02',
+    titulo: 'Mi cola dice de quién depende cada anuncio',
+    cambios: [
+      'Cada anuncio dice quién tiene el siguiente paso: tú, Planning, quien aprueba o el cliente, con nombre.',
+      'Lo que espera a otros aparece aparte, en «Esperando a otros».',
+      '«Marcar montado y seguir» abre el siguiente anuncio que te toca.',
+    ],
+  },
+  {
+    id: 'portal-con-la-marca',
+    fecha: '2026-12-02',
+    titulo: 'El cliente ve su marca en los enlaces de aprobación',
+    cambios: ['Los enlaces de copy, sábana e implementación llevan el logo de la marca y dicen quién los envía.'],
+  },
+  {
     id: 'aprobar-por-grupos',
     fecha: '2026-11-30',
     titulo: 'Aprueba el copy de una sábana grande por grupos',

@@ -823,10 +823,25 @@ export const quienesMontan = async (workspaceId: string, clientId: string) => {
   return { trafficker: de('TRAFFICKER'), community: de('COMMUNITY') };
 };
 
+/** De quién depende el siguiente paso de un anuncio (Mi cola, 2026-12-02): qué falta, qué función lo tiene y con nombre. */
+export interface DependeDe {
+  /** «Falta el destino», «Por aprobar», «Con el cliente», «Te toca montar». */
+  texto: string;
+  /** La función que lo tiene: Planning, Aprobación, Trafficker, Community, Responsable, Administración o Cliente. */
+  rol: string;
+  quienes: { id: string; nombre: string }[];
+  /** Si el siguiente paso es de quien mira. */
+  tuyo: boolean;
+}
+
 /**
  * «Mi cola» (F5, 2026-11-25; el plan de Implementación, pantalla 7): lo que le toca a quien mira en todas las marcas con
  * Implementación, por fecha de salida. Montar o publicar lo aprobado (si tiene la función o administra), autorizar lo
  * listo de las campañas internas que aprueba y corregir lo devuelto con novedad en las que aprueba. Sin fecha, al final.
+ *
+ * Desde el 2026-12-02 («debe mostrar siempre de quién depende para su avance»): también sale lo que le toca pero espera
+ * a otro —lo que monta o aprueba, bloqueado por Planning, por un aprobador o por el cliente—, y cada anuncio dice de
+ * quién depende el siguiente paso, con nombre. Sin nadie con la función, quien administra (como la barra «Ahora»).
  */
 export const miCola = async (tenant: TenantContext) => {
   const marcas = await prisma.client.findMany({
@@ -835,15 +850,67 @@ export const miCola = async (tenant: TenantContext) => {
   });
   if (!marcas.length) return [];
   const nombre = new Map(marcas.map(m => [m.id, m.name]));
-  const anuncios = (await armar(tenant, {})).filter(a => nombre.has(a.clientId));
+  const yo = tenant.userId;
+  // Le toca lo que monta o publica (su función, o todo si administra) y lo de las campañas que aprueba.
+  const anuncios = (await armar(tenant, {})).filter(
+    a => nombre.has(a.clientId) && a.estado !== 'MONTADO' && (a.puedo || Boolean(a.campana?.aprueban.some(p => p.id === yo)))
+  );
+  if (!anuncios.length) return [];
+
+  // Para nombrar a quién le toca: Planning de cada marca, el responsable de cada campaña y, si falta alguien, quien administra.
+  const [planning, administran, responsables] = await Promise.all([
+    prisma.miembroFuncion.findMany({
+      where: { workspaceId: tenant.workspaceId, funcion: 'PLANNING' },
+      select: { clientId: true, user: { select: { id: true, name: true } } },
+    }),
+    prisma.membership.findMany({
+      where: { workspaceId: tenant.workspaceId, role: { in: ['OWNER', 'ADMIN'] } },
+      select: { user: { select: { id: true, name: true } } },
+    }),
+    prisma.project.findMany({
+      where: { id: { in: [...new Set(anuncios.map(a => a.campana?.id).filter((id): id is string => !!id))] } },
+      select: { id: true, responsable: { select: { id: true, name: true } } },
+    }),
+  ]);
+  const admins = [...new Map(administran.map(m => [m.user.id, { id: m.user.id, nombre: m.user.name }])).values()];
+  const planningDe = (clientId: string) => [
+    ...new Map(planning.filter(f => !f.clientId || f.clientId === clientId).map(f => [f.user.id, { id: f.user.id, nombre: f.user.name }])).values(),
+  ];
+  const responsableDe = new Map(responsables.map(c => [c.id, c.responsable ? [{ id: c.responsable.id, nombre: c.responsable.name }] : []]));
+  const con = (texto: string, rol: string, quienes: { id: string; nombre: string }[]): DependeDe => {
+    const nadie = quienes.length === 0;
+    const ps = nadie ? admins : quienes;
+    return { texto, rol: nadie ? 'Administración' : rol, quienes: ps, tuyo: ps.some(p => p.id === yo) };
+  };
+
+  const dependeDe = (a: (typeof anuncios)[number]): DependeDe => {
+    const c = a.campana;
+    const aprueban = c?.aprueban ?? [];
+    if (a.estado === 'POR_APROBAR' && !a.listo) {
+      const bloquean = a.faltas.filter(f => f.bloquea);
+      const texto = bloquean.length > 1 ? 'Falta el destino y la fecha' : bloquean[0]?.que === 'fecha' ? 'Falta la fecha de salida' : 'Falta el destino';
+      // Con sábana los pega Planning en la línea; sin sábana, el responsable de la campaña (o quien administra).
+      return a.linea ? con(texto, 'Planning', planningDe(a.clientId)) : con(texto, 'Responsable', (c && responsableDe.get(c.id)) ?? []);
+    }
+    if (a.estado === 'POR_APROBAR' && c?.modoAprobacion === 'CLIENTE') {
+      const d = con('Por mandar al cliente', 'Aprobación', aprueban);
+      // El enlace también lo crea quien administra.
+      return c.puedoEnlace && !d.tuyo ? { ...d, tuyo: true } : d;
+    }
+    if (a.estado === 'POR_APROBAR') return con(a.cambio ? 'Cambió: por aprobar otra vez' : 'Por aprobar', 'Aprobación', aprueban);
+    if (a.estado === 'CON_EL_CLIENTE') return { texto: 'Con el cliente', rol: 'Cliente', quienes: [], tuyo: false };
+    if (a.estado === 'CON_NOVEDAD') return con('Devuelto con novedad', 'Aprobación', aprueban);
+    // Por montar: el trafficker, o el community si es de redes sociales.
+    const d = con(a.accion === 'publicar' ? 'Por publicar' : 'Por montar', a.accion === 'publicar' ? 'Community' : 'Trafficker', a.montan);
+    return a.puedo ? { ...d, tuyo: true } : d;
+  };
   const tareaDe = (a: (typeof anuncios)[number]) => {
     if (a.estado === 'POR_MONTAR' && a.puedo) return a.accion === 'publicar' ? ('publicar' as const) : ('montar' as const);
     if (a.estado === 'POR_APROBAR' && a.listo && a.campana?.modoAprobacion === 'INTERNA' && a.campana.puedoAutorizar) return 'autorizar' as const;
-    if (a.estado === 'CON_NOVEDAD' && a.campana?.aprueban.some(p => p.id === tenant.userId)) return 'corregir' as const;
+    if (a.estado === 'CON_NOVEDAD' && a.campana?.aprueban.some(p => p.id === yo)) return 'corregir' as const;
     return null;
   };
   return anuncios
-    .map(a => ({ ...a, marca: nombre.get(a.clientId)!, tarea: tareaDe(a) }))
-    .filter((a): a is typeof a & { tarea: NonNullable<ReturnType<typeof tareaDe>> } => a.tarea !== null)
+    .map(a => ({ ...a, marca: nombre.get(a.clientId)!, tarea: tareaDe(a), depende: dependeDe(a) }))
     .sort((x, y) => (x.linea?.desde ?? '9999').localeCompare(y.linea?.desde ?? '9999') || x.marca.localeCompare(y.marca));
 };

@@ -2,7 +2,8 @@ import React from 'react';
 import { Check, ChevronLeft, ChevronRight, ExternalLink, PenLine, X } from 'lucide-react';
 import { reviewApi } from '../../services/api';
 import type { EtapaDeFunnel, ImplementacionEnRevision, ReviewDecision, ReviewSession } from '../../types';
-import Isotipo from '../../components/ui/Isotipo';
+import { IdentidadDelPortal, PieDelPortal } from '../../components/ui/IdentidadDelPortal';
+import { ZONA_PIEZA, ZONA_PLATAFORMA } from '../../constants';
 import { PlatformIcon } from '../../components/ui/platformIcons';
 
 /**
@@ -21,9 +22,10 @@ const ETAPA: Record<EtapaDeFunnel, string> = {
   CONVERSION: 'Conversión',
   RETENCION: 'Retención',
 };
+// El caption va en la plataforma, no en el arte (2026-12-02); cada texto conserva el nombre de su plataforma.
 const ZONA: Record<string, string> = {
-  pieza: 'Va en la pieza',
-  copyOut: 'Acompaña la publicación',
+  pieza: ZONA_PIEZA,
+  copyOut: ZONA_PLATAFORMA,
 };
 const FILTROS: { id: Filtro; nombre: string }[] = [
   { id: 'todos', nombre: 'Todos' },
@@ -136,14 +138,7 @@ export default function RevisionDeImplementacion({ token, sesion, onEnviada, onE
       {/* Cabecera fija: quién, qué y cuánto falta */}
       <header className="sticky top-0 z-20 border-b border-[rgba(0,0,0,0.06)] bg-white/95 backdrop-blur">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
-          <Isotipo className="h-6 w-6 shrink-0" />
-          <div className="min-w-0 flex-1">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#86868B]">Aprobación para publicar</p>
-            <h1 className="flex min-w-0 items-center gap-2 text-[15px] font-semibold text-[#1D1D1F]">
-              {datos.marca && <span className="shrink-0 rounded-md bg-[#1D1D1F] px-2 py-0.5 text-[12px] font-semibold text-white">{datos.marca}</span>}
-              <span className="truncate">{datos.campana ?? sesion.title}</span>
-            </h1>
-          </div>
+          <IdentidadDelPortal marca={datos.marca} logo={sesion.marcaLogo} que="Aprobación para publicar" titulo={datos.campana ?? sesion.title} />
           <div className="flex w-full items-center gap-3 sm:w-auto">
             <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#E5E5EA] sm:w-40 sm:flex-none">
               <div className="h-full rounded-full bg-emerald-500 transition-all" style={{ width: `${total ? (decididos / total) * 100 : 0}%` }} />
@@ -241,6 +236,7 @@ export default function RevisionDeImplementacion({ token, sesion, onEnviada, onE
               ))}
             </ul>
           )}
+          <PieDelPortal enviadoPor={sesion.enviadoPor} className="mt-6" />
         </main>
       </div>
 
@@ -497,7 +493,10 @@ function Detalle({
           <div className="space-y-4">
             {zonas.map(z => (
               <div key={z}>
-                {zonas.length > 1 && <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#86868B]">{ZONA[z] ?? ''}</p>}
+                {/* El caption siempre dice que no va en el arte, aunque sea lo único que hay (solo los canales con arte tienen copyOut). */}
+                {(zonas.length > 1 || z === 'copyOut') && (
+                  <p className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#86868B]">{ZONA[z] ?? ''}</p>
+                )}
                 <div className="space-y-2.5">
                   {a.textos
                     .filter(t => t.zona === z)

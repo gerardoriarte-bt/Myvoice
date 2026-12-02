@@ -2,6 +2,7 @@ import React from 'react';
 import { copywritingApi } from '../../services/api';
 import type { ClaveAdn, CampanaConPedidos, Client, ContentDNAProfile, EstadoPedido, EtapaDeFunnel, PedidoDeCopy } from '../../types';
 import EscribirPedido from './EscribirPedido';
+import { ZONA_PLATAFORMA } from '../../constants';
 
 /**
  * Copywriting › Pedidos (F4, 2026-11-20): el copy que pidió CDM, ordenado por estado y por campaña. Cada línea de
@@ -23,8 +24,27 @@ const PESTANAS: { estado: EstadoPedido; nombre: string }[] = [
   { estado: 'LISTO', nombre: 'Listos' },
 ];
 const dia = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : null);
-const textos = (p: PedidoDeCopy) =>
-  p.textos.map(t => `${t.repeticiones > 1 ? `${t.repeticiones} ` : ''}${t.nombre.toLowerCase()}${t.maximo ? ` ${t.maximo}` : ''}`).join(' · ');
+const unTexto = (t: PedidoDeCopy['textos'][number]) =>
+  `${t.repeticiones > 1 ? `${t.repeticiones} ` : ''}${t.nombre.toLowerCase()}${t.maximo ? ` ${t.maximo}` : ''}`;
+/**
+ * Los textos del pedido con su largo. Los que van en la plataforma (el caption, con el nombre que le da cada una)
+ * van aparte y con su rótulo, para que nadie los ponga en el arte (2026-12-02).
+ */
+const textos = (p: PedidoDeCopy) => {
+  const enArte = p.textos.filter(t => t.zona !== 'copyOut').map(unTexto).join(' · ');
+  const caption = p.textos.filter(t => t.zona === 'copyOut').map(unTexto).join(' · ');
+  return (
+    <>
+      {enArte}
+      {enArte && caption ? <span className="text-[#C7C7CC]"> │ </span> : null}
+      {caption ? (
+        <>
+          <span className="font-semibold text-[#6E6E73]">{ZONA_PLATAFORMA}:</span> {caption}
+        </>
+      ) : null}
+    </>
+  );
+};
 
 interface Props {
   marcaId: string;
@@ -142,7 +162,7 @@ export default function PedidosDeCopy({ marcaId, marcas, briefs, puedeGenerar, o
                           <div className="min-w-0 flex-1">
                             <span className="font-semibold text-[#1D1D1F]">{l.formato}</span>
                             <span className="text-[#6E6E73]"> · {l.piezas} {l.piezas === 1 ? 'pieza' : 'piezas'}</span>
-                            <p className="truncate text-[11.5px] text-[#86868B]">{textos(l)}</p>
+                            <p className="text-[11.5px] text-[#86868B]">{textos(l)}</p>
                           </div>
                           <span className="text-[12px] tabular-nums text-[#6E6E73]">
                             {l.estado === 'POR_ESCRIBIR'

@@ -160,7 +160,11 @@ the format decides whether there is a design piece) whose slots a request narrow
 column) has one placement per extension, and the extensions are `soloSiSePide` slots of `googleAds.ts`, so a line asks
 only for the ones Planning picked. Nothing in that sheet was validated: the team
 validates each placement in the Biblioteca (`Ubicacion.revision` VALIDADA | CON_OBSERVACION with a note, `PUT /cdm/biblioteca/ubicaciones/:id/revision`,
-Planning or admin); a new version inherits the review of every placement that did not change.
+Planning or admin); a new version inherits the review of every placement that did not change. **Placements are chosen explicitly**
+(2026-12-02): a sábana line whose format has several placements cannot be sent (`enviarPlanning` 409) until it picks them; each
+placement shows its lengths and the request says which one sets each max (`quienFijaElLargo`, the shortest wins). Old sent or approved
+lines with an empty list still mean «all». A text in zona PLATAFORMA (`copyOut`) is the **caption** — what goes in the post, not in the
+art — and every screen groups it under `ZONA_PLATAFORMA` (`constants.ts`), keeping each platform's own name for it.
 
 **A generation is one medium and a number of pieces** (`docs/plan-piezas-por-medio.md`, since
 2026-11-05): «5 carruseles de 6 slides». The director makes one angle per piece; `runGeneration`
@@ -357,7 +361,8 @@ all). Destination/UTM live on the sábana line (Planning pastes them, no new ver
 `Anuncio`. Step ⑤ shows on brands with
 the `IMPLEMENTACION` module. **«Mi cola»** (`miCola`, `GET /implementacion/mi-cola`, 2026-11-25) is the step's first screen:
 what the viewer must mount, publish, authorize or fix across every brand with the module, by launch date, opened with
-the same `Detalle` as Anuncios. **The report (T5)** is `plataforma/reporteImplementacion.ts` (`GET /campanas/:id/reporte-implementacion`):
+the same `Detalle` as Anuncios; since 2026-12-02 every row says who the next step depends on (`depende`: you, Planning, the approvers,
+the client — falling back to the admins, like «Ahora»), what waits on others is listed apart, and «Marcar montado y seguir» opens the next. **The report (T5)** is `plataforma/reporteImplementacion.ts` (`GET /campanas/:id/reporte-implementacion`):
 it asks each module for its part (`sabanaParaReporte`, `aprobacionesDeCopyDeCampana`, `decisionesDePiezasDeCampana`,
 `anunciosParaReporte`) and returns planned vs mounted per sábana line, its deviations, and one approval history merged
 on read (no migration); the front delivers it as Excel or a printable page. Internal copy approvals are logged in

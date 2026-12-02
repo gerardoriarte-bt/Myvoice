@@ -1,6 +1,7 @@
 import React from 'react';
 import { AlertTriangle, ArrowLeft, CheckCircle2, ChevronDown, Circle, MessageSquareWarning } from 'lucide-react';
 import { SCREENS } from '../../screens';
+import { ZONA_INDICACION, ZONA_PIEZA, ZONA_PLATAFORMA } from '../../constants';
 import { cdmApi } from '../../services/api';
 import type { MedioDetalle, MedioResumen, RevisionDeUbicacion } from '../../types';
 import CargarPlanilla from './CargarPlanilla';
@@ -366,7 +367,7 @@ function Medio({
                 return (
                 <div key={zonaDeCampo} className="mt-3 border-t border-[rgba(0,0,0,0.06)] pt-2">
                   <div className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[#86868B]">
-                    Campos de texto · {zonaDeCampo === 'PIEZA' ? 'en la pieza' : 'de la plataforma'}
+                    {zonaDeCampo === 'PIEZA' ? ZONA_PIEZA : ZONA_PLATAFORMA}
                   </div>
                   <ul className="mt-1 space-y-1">
                     {deZona.map(c => (
@@ -402,9 +403,9 @@ function Medio({
 }
 
 const ZONAS: { id: MedioDetalle['formatos'][number]['camposDelFormato'][number]['zona']; nombre: string }[] = [
-  { id: 'PIEZA', nombre: 'En la pieza' },
-  { id: 'PLATAFORMA', nombre: 'En la plataforma' },
-  { id: 'INDICACION', nombre: 'Para Diseño · no se publica' },
+  { id: 'PIEZA', nombre: ZONA_PIEZA },
+  { id: 'PLATAFORMA', nombre: ZONA_PLATAFORMA },
+  { id: 'INDICACION', nombre: ZONA_INDICACION },
 ];
 
 /** Los campos de un formato de My Voice (B6): dónde va cada texto, su largo y cuántos lleva la pieza. */

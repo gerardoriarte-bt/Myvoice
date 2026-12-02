@@ -20,6 +20,12 @@ import { notifyAviso } from '../../services/notificationService.js';
  */
 
 export const ETAPAS = Object.values(EtapaDeFunnel);
+const NOMBRE_ETAPA: Record<EtapaDeFunnel, string> = {
+  RECONOCIMIENTO: 'Reconocimiento',
+  CONSIDERACION: 'Consideración',
+  CONVERSION: 'Conversión',
+  RETENCION: 'Retención',
+};
 const EDITABLE: EstadoPlanning[] = ['EN_ARMADO', 'DEVUELTO'];
 
 export const assertPlanningInWorkspace = async (tenant: TenantContext, id: string) => {
@@ -78,17 +84,50 @@ type LineaConFormato = Prisma.LineaDePlanningGetPayload<{ include: (typeof INCLU
 const textosDe = (l: LineaConFormato) => {
   const campos = l.version.campos.filter(c => c.zona !== 'INDICACION');
   const elegidas = l.ubicacionIds.length ? new Set(l.ubicacionIds) : null;
-  const porClave = new Map<string, { nombre: string; maximo: number | null; repeticiones: number; orden: number }>();
+  const porClave = new Map<string, { nombre: string; maximo: number | null; repeticiones: number; orden: number; zona: 'pieza' | 'copyOut' }>();
   for (const c of campos) {
     if (c.ubicacionId && elegidas && !elegidas.has(c.ubicacionId)) continue;
     const previo = porClave.get(c.clave);
     const maximo = previo ? (previo.maximo == null ? c.maximo : c.maximo == null ? previo.maximo : Math.min(previo.maximo, c.maximo)) : c.maximo;
     // El largo, el más corto; cuántos, los que pida la que más pide (5 títulos sirven donde basta 1).
     const repeticiones = Math.max(previo?.repeticiones ?? 0, c.repeticiones);
-    porClave.set(c.clave, { nombre: c.nombre, maximo, repeticiones, orden: previo?.orden ?? c.orden });
+    // El caption (zona PLATAFORMA) va en la publicación, no en el arte: la sábana y el pedido lo separan.
+    porClave.set(c.clave, { nombre: c.nombre, maximo, repeticiones, orden: previo?.orden ?? c.orden, zona: c.zona === 'PLATAFORMA' ? 'copyOut' : 'pieza' });
   }
   return [...porClave.entries()].sort((a, b) => a[1].orden - b[1].orden).map(([clave, t]) => ({ clave, ...t }));
 };
+
+/**
+ * Qué ubicación fija el largo de un texto del pedido: la del máximo más corto, solo cuando las ubicaciones de la
+ * línea piden largos distintos para ese texto (si todas piden lo mismo, ninguna lo fija). Para mostrarlo en el pedido.
+ */
+const quienFijaElLargo = (l: LineaConFormato, clave: string, maximo: number | null): string | null => {
+  if (maximo == null) return null;
+  const elegidas = l.ubicacionIds.length ? new Set(l.ubicacionIds) : null;
+  const campos = l.version.campos.filter(
+    c => c.clave === clave && c.zona !== 'INDICACION' && c.ubicacionId && (!elegidas || elegidas.has(c.ubicacionId)) && c.maximo != null
+  );
+  if (new Set(campos.map(c => c.maximo)).size < 2) return null;
+  const fija = campos.find(c => c.maximo === maximo);
+  return l.version.ubicaciones.find(u => u.id === fija?.ubicacionId)?.nombre ?? null;
+};
+
+/**
+ * P4b: el largo de cada texto en una ubicación, para mostrarlo al elegir: los campos propios de la ubicación y
+ * los del formato que valen en todas. Las indicaciones para Diseño no cuentan, como en `textosDe`.
+ */
+const largosDeUbicacion = (l: LineaConFormato, ubicacionId: string) =>
+  l.version.campos
+    .filter(c => c.zona !== 'INDICACION' && (c.ubicacionId === ubicacionId || c.ubicacionId == null))
+    .sort((a, b) => a.orden - b.orden)
+    .map(c => ({ clave: c.clave, nombre: c.nombre, maximo: c.maximo }));
+
+/**
+ * Selección explícita (decisión de Gerardo, 2026-12-02): una línea cuya pieza tiene varias ubicaciones no está
+ * lista mientras no elija ninguna, y la sábana no se envía así. Con una sola ubicación no hay nada que elegir.
+ * Lo ya aprobado con la lista vacía sigue valiendo por todas (`textosDe`): la regla se aplica al enviar.
+ */
+const faltanUbicaciones = (ubicaciones: number, ubicacionIds: string[]) => ubicaciones > 1 && ubicacionIds.length === 0;
 
 const resumen = (lineas: { piezas: number; formatoId: string; formato: { medio: { id: string } } }[]) => ({
   medios: new Set(lineas.map(l => l.formato.medio.id)).size,
@@ -161,10 +200,13 @@ export const detallePlanning = async (tenant: TenantContext, id: string) => {
       piezas: l.piezas,
       desde: l.desde?.toISOString() ?? null,
       hasta: l.hasta?.toISOString() ?? null,
-      textos: textosDe(l),
-      // P4b: las ubicaciones de la pieza y las que eligió la línea (vacío = todas).
-      ubicaciones: l.version.ubicaciones,
+      // Con qué ubicación manda cada largo: la misma regla que el pedido de copy (`quienFijaElLargo`).
+      textos: textosDe(l).map(t => ({ ...t, fijaElLargo: quienFijaElLargo(l, t.clave, t.maximo) })),
+      // P4b: las ubicaciones de la pieza, cada una con su largo por texto, y las que eligió la línea.
+      ubicaciones: l.version.ubicaciones.map(u => ({ ...u, largos: largosDeUbicacion(l, u.id) })),
       ubicacionIds: l.ubicacionIds,
+      // Selección explícita (2026-12-02): una pieza con varias ubicaciones no está lista hasta que la línea elige.
+      faltanUbicaciones: faltanUbicaciones(l.version.ubicaciones.length, l.ubicacionIds),
       porConfirmar: l.version.ubicaciones.some(u => u.porConfirmar && (!l.ubicacionIds.length || l.ubicacionIds.includes(u.id))),
       // F5 (P6): adónde lleva el anuncio; lo pega Planning, en cualquier estado.
       destino: l.destino,
@@ -341,7 +383,10 @@ export const guardarLineas = async (tenant: TenantContext, id: string, cuerpo: u
   if (new Set(claves).size !== claves.length) throw new TenantError('Hay dos líneas con el mismo formato y etapa', 400);
   const formatos = await prisma.formato.findMany({
     where: { id: { in: [...new Set(pedidas.map(l => l.formatoId))] } },
-    include: { medio: { select: { workspaceId: true, estado: true, nombre: true } }, versiones: { orderBy: { numero: 'desc' }, take: 1, select: { id: true } } },
+    include: {
+      medio: { select: { workspaceId: true, estado: true, nombre: true } },
+      versiones: { orderBy: { numero: 'desc' }, take: 1, select: { id: true, ubicaciones: { select: { id: true } } } },
+    },
   });
   const porId = new Map(formatos.map(f => [f.id, f]));
   for (const l of pedidas) {
@@ -362,8 +407,17 @@ export const guardarLineas = async (tenant: TenantContext, id: string, cuerpo: u
         siguen.add(actual.id);
         await tx.lineaDePlanning.update({ where: { id: actual.id }, data: datos });
       } else {
+        const version = porId.get(l.formatoId)!.versiones[0];
         await tx.lineaDePlanning.create({
-          data: { planningId: p.id, formatoId: l.formatoId, formatoVersionId: porId.get(l.formatoId)!.versiones[0].id, etapa: l.etapa, ...datos },
+          data: {
+            planningId: p.id,
+            formatoId: l.formatoId,
+            formatoVersionId: version.id,
+            etapa: l.etapa,
+            // La única ubicación del formato queda elegida: no hay nada que elegir (selección explícita).
+            ubicacionIds: version.ubicaciones.length === 1 ? [version.ubicaciones[0].id] : [],
+            ...datos,
+          },
         });
       }
     }
@@ -377,8 +431,20 @@ export const guardarLineas = async (tenant: TenantContext, id: string, cuerpo: u
 export const enviarPlanning = async (tenant: TenantContext, id: string) => {
   const p = await editable(tenant, id);
   if (!p.campana.responsable) throw new TenantError('La campaña no tiene responsable: asígnalo antes de enviar', 409);
-  const lineas = await prisma.lineaDePlanning.count({ where: { planningId: id } });
-  if (!lineas) throw new TenantError('La sábana está vacía', 409);
+  const lineas = await prisma.lineaDePlanning.findMany({
+    where: { planningId: id },
+    select: { ubicacionIds: true, etapa: true, formato: { select: { nombre: true } }, version: { select: { _count: { select: { ubicaciones: true } } } } },
+  });
+  if (!lineas.length) throw new TenantError('La sábana está vacía', 409);
+  // Selección explícita: cada línea con varias ubicaciones dice en cuáles sale antes de enviarse.
+  const sinElegir = lineas.filter(l => faltanUbicaciones(l.version._count.ubicaciones, l.ubicacionIds));
+  if (sinElegir.length) {
+    const cuales = sinElegir.map(l => `${l.formato.nombre} en ${NOMBRE_ETAPA[l.etapa]}`).join(', ');
+    throw new TenantError(
+      `Elige las ubicaciones de ${sinElegir.length === 1 ? '1 línea' : `${sinElegir.length} líneas`} antes de enviarla: ${cuales}`,
+      409
+    );
+  }
   const marca = await prisma.client.findUnique({ where: { id: p.clientId }, select: { name: true } });
   const aviso = await prisma.$transaction(async tx => {
     await tx.planning.update({ where: { id }, data: { estado: 'POR_APROBAR' } });
@@ -435,7 +501,8 @@ export const reabrirPlanning = async (tenant: TenantContext, id: string) => {
 
 /**
  * P4b: una línea elige sus ubicaciones. El largo para My Voice pasa a ser el más corto entre las elegidas
- * (decisión 18); sin elegir, cuentan todas. Solo ubicaciones de la versión con que se planeó la línea.
+ * (decisión 18). Sin elegir, la línea no está lista y la sábana no se envía (`faltanUbicaciones`); una sábana
+ * aprobada antes con la lista vacía sigue contando todas. Solo ubicaciones de la versión con que se planeó la línea.
  */
 export const elegirUbicaciones = async (tenant: TenantContext, id: string, lineaId: string, ubicacionIds: unknown) => {
   const p = await editable(tenant, id);
@@ -448,8 +515,8 @@ export const elegirUbicaciones = async (tenant: TenantContext, id: string, linea
   const validas = new Set(linea.version.ubicaciones.map(u => u.id));
   const elegidas = [...new Set(ubicacionIds as string[])];
   if (elegidas.some(u => !validas.has(u))) throw new TenantError('Esa ubicación no es de esta pieza', 400);
-  // Elegirlas todas es lo mismo que no elegir: se guarda vacío.
-  await prisma.lineaDePlanning.update({ where: { id: lineaId }, data: { ubicacionIds: elegidas.length === validas.size ? [] : elegidas } });
+  // Selección explícita (2026-12-02): se guarda lo elegido, también si son todas. Vacío es «sin elegir».
+  await prisma.lineaDePlanning.update({ where: { id: lineaId }, data: { ubicacionIds: elegidas } });
 };
 
 // ------------------------------------------------------------------------------- el cliente, por enlace (F3b)
@@ -625,7 +692,16 @@ export const pedidosDeCopy = async (tenant: TenantContext, clientId: string) => 
       etapa: l.etapa,
       piezas: l.piezas,
       desde: (l.desde ?? p.desde)?.toISOString() ?? null,
-      textos: textosDe(l).map(t => ({ clave: t.clave, nombre: t.nombre, maximo: t.maximo, repeticiones: t.repeticiones })),
+      hasta: (l.hasta ?? p.hasta)?.toISOString() ?? null,
+      // Las ubicaciones que eligió la línea (vacío = todas las del formato), para mostrarlas antes de escribir.
+      ubicaciones: l.version.ubicaciones.filter(u => !l.ubicacionIds.length || l.ubicacionIds.includes(u.id)).map(u => u.nombre),
+      textos: textosDe(l).map(t => ({
+        clave: t.clave,
+        nombre: t.nombre,
+        maximo: t.maximo,
+        repeticiones: t.repeticiones,
+        fijaElLargo: quienFijaElLargo(l, t.clave, t.maximo),
+      })),
     })),
   }));
 };
