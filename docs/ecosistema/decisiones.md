@@ -430,6 +430,36 @@ dónde se está (marca, campaña, paso) se contradecía entre pantallas. Gerardo
     - Una campaña chica también pasa por CDM (decisión 15): una sábana de una línea es el pedido.
     - El marco de hoy (plataforma apagada, Buentipo) sigue con «Generar» hasta que se encienda ahí.
 
+## 2026-11-12 · Respuestas a PQRS (propuesta; numeradas el 2026-12-02 al pasar a `main`)
+
+37. **Las PQRS son un área de My Voice, no un medio**, y se enciende por marca como los módulos (`ModuloDeMarca`). Un medio escribe copy de campaña desde un brief;
+    una PQRS se responde desde el mensaje de un cliente y los hechos del caso. Por eso no pasa por el
+    director ni por el cuadro de CDM: usa el ADN de la marca y su propio flujo (caso, hechos, borrador,
+    aprobación). Plan: [../plan-respuestas-pqrs.md](../plan-respuestas-pqrs.md).
+38. **Responde el equipo de atención de la agencia**, con usuario y una función nueva (Atención). Nadie
+    externo por ahora: no hay portal para la marca. Se diseña para una base de 50 casos al día por
+    workspace, con picos de 150; pegar el caso a mano alcanza para ese volumen.
+39. **La revisión legal queda fuera de la herramienta.** La IA sugiere cuándo hace falta (demanda, SIC,
+    tutela, salud, daños) con un aviso que no bloquea; la persona puede marcar que se revisó, y eso queda
+    en el historial.
+40. **Las políticas de atención son una sección opcional del ADN.** «Atención al cliente» (políticas,
+    canales oficiales, fórmulas, lo que nunca se promete) aparece solo cuando el área PQRS está encendida
+    para la marca, no cuenta para el mínimo del ADN y la submarca la hereda de su madre si no define la
+    propia.
+41. **Solo se compromete lo que está en los hechos.** Cada caso lleva «hechos verificados», escritos por
+    una persona. Un monto, un plazo, una compensación o una admisión que no estén ahí bloquean la
+    aprobación. La IA no envía nada y los datos personales se enmascaran antes de llegar al proveedor.
+42. **Quien redacta la respuesta puede aprobarla.** A diferencia de las piezas, no hace falta una
+    segunda persona. La marca puede definir un **aprobador complementario** que aprueba después, y quien
+    redacta puede pedirlo en un caso aunque la marca no lo exija.
+43. **El canal principal son las redes sociales, y se responde lo antes posible.** Los tiempos se miden
+    en horas dentro del horario de la marca (primer contacto y respuesta de fondo). Mientras no hay hechos,
+    la IA puede escribir un **primer contacto** que no compromete nada y lleva a privado o al canal
+    oficial. En público nunca se piden ni se repiten datos personales. El trámite formal de PQRS, con su
+    plazo legal, se remite al canal oficial de la marca.
+44. **Colsubsidio es la marca piloto.** Se le pide el material para la sección de atención del ADN, sus
+    tiempos objetivo y 20 casos reales para la prueba (P0).
+
 ## Antes (2026-10-27), siguen vigentes con los nombres nuevos
 
 - La marca, su ADN y sus audiencias son la fuente de verdad (ahora en la parte común, decisión 7).

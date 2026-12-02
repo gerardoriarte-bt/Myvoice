@@ -545,6 +545,10 @@ medium and a requested quantity at a time. Phase 1 puts the universal writing cr
 `docs/plan-marcas-relacionadas.md` (2026-10-13): a brand can be declared part of another (one level,
 ordering only, nothing inherited) and two brands with the same normalized name are flagged until
 one is renamed or merged; two deliveries, «Unir» is the second.
+`docs/plan-respuestas-pqrs.md` (2026-11-12, proposal): customer-service replies (PQRS) as an area of My Voice
+switched on per brand (`ModuloDeMarca`) — not a channel: a case, human-verified facts, a draft in the brand's voice that
+may only commit what the facts say, approval, copy-out. Agency team only (`ATENCION` function); legal review suggested,
+done outside. Decisions 37–44.
 `docs/plan-h2-produccion-auditoria.md` is the next phase (approved copy → assigned piece → AI
 audit); it is design-first and shares no code with the H1 deploy.
 `docs/plan-feedback-pruebas.md` (2026-11-05): the 8 points from the first user test, the cause of
