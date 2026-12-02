@@ -4,7 +4,8 @@ import { ReviewDecision, ReviewFeedback, ReviewSession, ReviewSessionItem } from
 import { reviewApi } from '../services/api';
 import { nombreDePieza, nombreDePiezas } from '../piezas';
 import { PlatformIcon } from './ui/platformIcons';
-import Isotipo from './ui/Isotipo';
+import { IdentidadDelPortal, PieDelPortal } from './ui/IdentidadDelPortal';
+import { ZONA_PIEZA, ZONA_PLATAFORMA } from '../constants';
 
 /**
  * La ronda de copy del portal, para el cliente (Gerardo, 2026-11-23). Antes cada texto era una tarjeta con su
@@ -67,7 +68,8 @@ const LUGAR: Record<string, Record<string, string>> = {
   'Cuña de Radio': { script: 'Guion' },
 };
 
-const ZONA: Record<string, string> = { pieza: 'Va en la pieza', copyOut: 'Acompaña la publicación' };
+// El caption va en la plataforma, no en el arte (2026-12-02); cada texto conserva su nombre. Sin largos: al cliente no se le muestran.
+const ZONA: Record<string, string> = { pieza: ZONA_PIEZA, copyOut: ZONA_PLATAFORMA };
 
 const mayuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /**
@@ -144,15 +146,8 @@ export default function RevisionDeCopy({ token, sesion, onEnviada, onError }: Pr
   return (
     <div className="min-h-screen bg-[#F5F5F7] pb-28">
       <header className="border-b border-[rgba(0,0,0,0.06)] bg-white">
-        <div className="mx-auto flex max-w-[860px] items-center gap-2.5 px-5 py-4">
-          <Isotipo className="h-6 w-6" />
-          <div className="min-w-0">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[#86868B]">Revisión de copy</p>
-            <h1 className="flex items-center gap-2 text-[15px] font-semibold text-[#1D1D1F]">
-              {sesion.marca && <span className="rounded-md bg-[#1D1D1F] px-2 py-0.5 text-[12px] font-semibold text-white">{sesion.marca}</span>}
-              <span className="truncate">{sesion.title}</span>
-            </h1>
-          </div>
+        <div className="mx-auto flex max-w-[860px] items-center px-5 py-4">
+          <IdentidadDelPortal marca={sesion.marca} logo={sesion.marcaLogo} que="Revisión de copy" titulo={sesion.title} />
         </div>
       </header>
 
@@ -254,7 +249,10 @@ export default function RevisionDeCopy({ token, sesion, onEnviada, onError }: Pr
                   <div className="space-y-4 px-5 py-4">
                     {zonas.map(z => (
                       <div key={z}>
-                        {zonas.length > 1 && <p className="mb-2 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#86868B]">{ZONA[z] ?? ''}</p>}
+                        {/* El caption siempre dice que no va en el arte, aunque sea lo único que hay (solo los canales con arte tienen copyOut). */}
+                        {(zonas.length > 1 || z === 'copyOut') && (
+                          <p className="mb-2 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[#86868B]">{ZONA[z] ?? ''}</p>
+                        )}
                         <div className="space-y-3">
                           {lugares
                             .filter(l => (l.zona ?? 'pieza') === z)
@@ -337,6 +335,7 @@ export default function RevisionDeCopy({ token, sesion, onEnviada, onError }: Pr
           </label>
           <p className="text-[12px] text-[#86868B]">Con tu nombre queda registrado quién revisó. Puedes enviar cuando todas las piezas tengan una decisión.</p>
         </section>
+        <PieDelPortal enviadoPor={sesion.enviadoPor} />
       </main>
 
       {/* La barra de abajo: cuánto falta y enviar, siempre a mano. */}

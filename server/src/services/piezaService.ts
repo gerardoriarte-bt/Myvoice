@@ -1408,6 +1408,8 @@ export const piezasParaImplementar = async (tenant: TenantContext, filtro: { cli
       textos: p.slots.filter(s => !s.esInstruccion).map(s => ({ slot: s.slot, nombre: s.slotLabel, texto: s.textoCongelado, copyId: s.savedVariationId })),
       enlace: p.enlace,
       previaUrl: await urlDeSnapshot(p.versiones[0]?.claveSnapshot),
+      /** La versión aprobada, estable (la URL firmada cambia en cada lectura): Implementación la usa para saber si cambió. */
+      version: p.versiones[0]?.claveSnapshot ?? null,
       aprobadaPor: contexto.get(p.id)?.cierre ?? null,
     }))
   );

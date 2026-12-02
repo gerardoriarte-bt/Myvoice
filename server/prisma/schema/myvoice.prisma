@@ -155,6 +155,10 @@ model SavedVariation {
   slotInferred      Boolean             @default(false)
   content           String
   charCount         Int
+  /// Las marcas del revisor (criticService) cuando se guardó (MV2, 2026-11-30): aprobar por grupos nunca aprueba un
+  /// texto marcado. Las de los chequeos sin IA se recalculan al leer; estas no, porque cuestan una llamada. Editar el
+  /// texto las borra: eran de otro texto.
+  marcasDelRevisor  String[]            @default([])
   tags              String[]
   previousVersions  Json                @default("[]")
   /// Aprobado según la regla de SU campaña. Desde la app solo lo escribe

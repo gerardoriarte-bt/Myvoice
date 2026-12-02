@@ -17,6 +17,7 @@
 
 type Clase = 'PAGOS' | 'REDES_SOCIALES' | 'PROPIOS' | 'TRADICIONAL';
 
+import { createHash } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import { canManage, TenantContext, TenantError } from '../lib/tenancy.js';
@@ -60,6 +61,8 @@ interface Fuente {
   textos: { slot: string; nombre: string; texto: string; zona: string }[];
   previaUrl: string | null;
   enlace: string | null;
+  /** La versión de la pieza (su snapshot), estable entre lecturas. */
+  version: string | null;
   aprobacionesDeCopy: { por: string; en: string | null; via: string | null }[];
   aprobacionDePieza: { por: string; en: string; via: string } | null;
   /** Solo para el copy sin pieza: si el canal dice que no produce pieza (sin sábana, es lo que decide). */
@@ -96,6 +99,7 @@ const fuentes = async (tenant: TenantContext, filtro: { clientId?: string; id?: 
       textos: p.textos.map(t => ({ slot: t.slot, nombre: t.nombre, texto: t.texto, zona: zonaDe(p.platform, t.slot) })),
       previaUrl: p.previaUrl,
       enlace: p.enlace,
+      version: p.version,
       aprobacionesDeCopy: [...aprobaciones.values()],
       aprobacionDePieza: p.aprobadaPor ? { por: p.aprobadaPor.por, en: p.aprobadaPor.createdAt.toISOString(), via: p.aprobadaPor.via } : null,
       soloTextoPorCanal: false,
@@ -115,6 +119,7 @@ const fuentes = async (tenant: TenantContext, filtro: { clientId?: string; id?: 
     textos: g.textos.map(t => ({ slot: t.slot, nombre: t.nombre, texto: t.texto, zona: zonaDe(g.platform, t.slot) })),
     previaUrl: null,
     enlace: null,
+    version: null,
     aprobacionesDeCopy: g.aprobaciones,
     aprobacionDePieza: null,
     soloTextoPorCanal: !producePieza(g.platform),
@@ -123,8 +128,99 @@ const fuentes = async (tenant: TenantContext, filtro: { clientId?: string; id?: 
   return [...deLasPiezas, ...soloTexto];
 };
 
+// --------------------------------------------------------------- un cambio después de aprobado (2026-11-30)
+
+/**
+ * Lo aprobado para implementar, por partes: un hash de cada una. Se guarda al autorizar, al mandar al cliente y al
+ * montar; al leer se compara con lo de ahora. Por partes, para decir qué cambió.
+ */
+type Huella = { textos: string; pieza: string; destino: string; fechas: string };
+const PARTES: Record<keyof Huella, string> = { textos: 'el texto', pieza: 'la pieza', destino: 'el destino', fechas: 'las fechas' };
+const hash = (x: string) => createHash('sha256').update(x).digest('hex').slice(0, 16);
+const huellaDe = (
+  f: Pick<Fuente, 'textos' | 'version' | 'enlace'>,
+  destino: string | null,
+  utm: string | null,
+  sinDestino: boolean,
+  linea: { desde?: unknown; hasta?: unknown } | null
+): Huella => ({
+  textos: hash(f.textos.map(t => `${t.slot}=${t.texto}`).join('\n')),
+  pieza: hash(`${f.version ?? ''}|${f.enlace ?? ''}`),
+  destino: hash(`${destino ?? ''}|${utm ?? ''}|${sinDestino}`),
+  fechas: hash(`${String(linea?.desde ?? '')}|${String(linea?.hasta ?? '')}`),
+});
+const queCambio = (antes: Huella, ahora: Huella) => (Object.keys(PARTES) as (keyof Huella)[]).filter(k => antes[k] !== ahora[k]);
+const esHuella = (x: unknown): x is Huella => !!x && typeof x === 'object' && 'textos' in x && 'destino' in x;
+/** Así empieza la novedad de un anuncio que volvió por un cambio: la pantalla lo distingue del «el cliente pidió cambios». */
+const CAMBIO = 'Cambió después de aprobado';
+/** Los estados que ya pasaron la aprobación final (o están en ella): un cambio ahí lo devuelve. */
+const APROBADOS = ['CON_EL_CLIENTE', 'POR_MONTAR', 'MONTADO', 'CON_NOVEDAD'];
+
+/**
+ * Lo aprobado ya no es lo que hay: si el copy, la pieza, el destino, la UTM o las fechas cambiaron después de la
+ * aprobación final, el anuncio vuelve a «por aprobar» con lo que cambió como novedad (decisión 32: nada se monta sin
+ * aprobar lo que se monta). Si ya estaba montado, conserva la plataforma y el ID, para que quien monta sepa qué
+ * actualizar, y le llega un aviso; a quienes aprueban la campaña, otro.
+ *
+ * Se detecta al leer, no con un gancho en cada módulo que puede cambiar algo (My Voice, Producción, CDM): una
+ * comparación en el único lugar que decide qué está listo, en vez de cinco llamadas que alguien olvidará. La
+ * transición se guarda con `updateMany` condicionado al estado anterior, así dos lecturas a la vez avisan una vez.
+ */
+const detectarCambios = async (
+  tenant: TenantContext,
+  revisar: { fila: { id: string; estado: string; huella: unknown }; ahora: Huella; titulo: string; clientId: string; campana: { id: string; nombre: string } | null; montan: { id: string }[] }[]
+) => {
+  const cambiados = new Map<string, string>();
+  for (const r of revisar) {
+    const { fila } = r;
+    if (!APROBADOS.includes(fila.estado)) continue;
+    // Las filas de antes no tienen huella: la primera lectura la toma como lo aprobado.
+    if (!esHuella(fila.huella)) {
+      await prisma.anuncio.updateMany({ where: { id: fila.id, huella: { equals: Prisma.AnyNull } }, data: { huella: r.ahora } });
+      continue;
+    }
+    const partes = queCambio(fila.huella, r.ahora);
+    if (!partes.length) continue;
+    const que = partes.map(k => PARTES[k]);
+    const lista = que.length > 1 ? `${que.slice(0, -1).join(', ')} y ${que[que.length - 1]}` : que[0];
+    const novedad = `${CAMBIO}: ${lista}. Hay que aprobarlo otra vez.`;
+    const hecho = await prisma.$transaction(async tx => {
+      const { count } = await tx.anuncio.updateMany({ where: { id: fila.id, estado: fila.estado as never }, data: { estado: 'POR_APROBAR', novedad } });
+      if (!count) return false;
+      await tx.anuncioEvento.create({ data: { anuncioId: fila.id, tipo: 'CAMBIO', autorId: tenant.userId, detalle: `Cambió ${lista}` } });
+      return true;
+    });
+    if (!hecho) continue;
+    cambiados.set(fila.id, novedad);
+    // Avisos: a quien lo monta si ya estaba aprobado para montar (o montado), y a quienes aprueban la campaña.
+    const campana = r.campana
+      ? await prisma.project.findUnique({ where: { id: r.campana.id }, select: { ...SELECT_APROBADORES } })
+      : null;
+    const aprueban = quienesAprueban(campana).map(a => a.id);
+    const montan = fila.estado === 'CON_EL_CLIENTE' ? [] : r.montan.map(m => m.id);
+    const destinatarios = [...new Set([...montan, ...aprueban])].filter(id => id !== tenant.userId);
+    if (destinatarios.length)
+      await prisma.notificacion.createMany({
+        data: destinatarios.map(userId => ({
+          workspaceId: tenant.workspaceId,
+          userId,
+          clientId: r.clientId,
+          tipo: 'ANUNCIO_CAMBIO',
+          titulo: fila.estado === 'MONTADO' ? 'Un anuncio montado cambió: vuelve a aprobación' : 'Un anuncio aprobado cambió: vuelve a aprobación',
+          detalle: `${r.titulo}${r.campana ? ` · ${r.campana.nombre}` : ''}: cambió ${lista}`,
+        })),
+      });
+  }
+  return cambiados;
+};
+
 /** Lo que se monta de una marca (o uno solo), con su línea y su anuncio, y lo que le falta. */
-const armar = async (tenant: TenantContext, filtro: { clientId?: string; id?: string }) => {
+const armar = async (
+  tenant: TenantContext,
+  filtro: { clientId?: string; id?: string },
+  /** Control (eficiencia) lee como un dueño que no existe: no escribe ni avisa. */
+  opciones: { detectar?: boolean } = {}
+) => {
   const candidatas = await fuentes(tenant, filtro);
   const lineas = await lineasParaImplementar(tenant, candidatas.map(f => f.lineaId).filter((id): id is string => !!id));
   // El copy sin pieza entra si su formato (o, sin sábana, su canal) es de solo texto, y si nadie le armó una pieza.
@@ -191,6 +287,7 @@ const armar = async (tenant: TenantContext, filtro: { clientId?: string; id?: st
       faltas.push({ que: 'destino', texto: 'Falta el destino o marcar que no lleva', bloquea: true, quien: quienPega });
     if (linea && !linea.desde) faltas.push({ que: 'fecha', texto: 'Falta la fecha de salida', bloquea: true, quien: 'Planning, en la sábana' });
     if (destino && !utm) faltas.push({ que: 'utm', texto: 'Falta la UTM', bloquea: false, quien: quienPega });
+    const novedadGuardada = anuncio?.estado === 'CON_NOVEDAD' || anuncio?.estado === 'POR_APROBAR' ? anuncio.novedad : null;
     return {
       id: f.id,
       piezaId: f.piezaId,
@@ -224,7 +321,11 @@ const armar = async (tenant: TenantContext, filtro: { clientId?: string; id?: st
         ? { plataforma: anuncio.plataforma, idEnPlataforma: anuncio.idEnPlataforma, en: anuncio.montadoEn.toISOString() }
         : null,
       // La del trafficker (con novedad) o la del cliente que pidió cambios (vuelve a por aprobar).
-      novedad: anuncio?.estado === 'CON_NOVEDAD' || anuncio?.estado === 'POR_APROBAR' ? anuncio.novedad : null,
+      novedad: novedadGuardada,
+      /** Volvió a «por aprobar» porque algo cambió después de aprobado (2026-11-30). */
+      cambio: anuncio?.estado === 'POR_APROBAR' && Boolean(novedadGuardada?.startsWith(CAMBIO)),
+      /** Lo de ahora, para guardarlo como lo aprobado al autorizar, mandar al cliente o montar. */
+      huella: huellaDe(f, destino, utm, sinDestino, linea),
       aprobaciones: { copy: f.aprobacionesDeCopy, pieza: f.aprobacionDePieza },
       // El destino lo pega aquí el responsable solo sin sábana; con sábana se pega en la línea.
       destinoEnLaLinea: Boolean(linea),
@@ -235,10 +336,23 @@ const armar = async (tenant: TenantContext, filtro: { clientId?: string; id?: st
       /** Quiénes lo montan o publican; vacío = nadie tiene la función: lo hace quien administra. */
       montan: montanDe(clase, f.clientId),
       puedo: actuaEn(clase, f.clientId),
+      fila: anuncio ? { id: anuncio.id, estado: anuncio.estado as string, huella: anuncio.huella as unknown } : null,
     };
   });
+  if (opciones.detectar !== false) {
+    const cambiados = await detectarCambios(
+      tenant,
+      armados.filter(a => a.fila).map(a => ({ fila: a.fila!, ahora: a.huella, titulo: a.titulo, clientId: a.clientId, campana: a.campana, montan: a.montan }))
+    );
+    for (const a of armados) {
+      const novedad = a.fila ? cambiados.get(a.fila.id) : undefined;
+      if (novedad) Object.assign(a, { estado: 'POR_APROBAR', novedad, cambio: true });
+    }
+  }
   // Cada uno ve lo suyo: el community, redes sociales; el trafficker, lo demás. Sin ninguna de las dos, todo.
-  return administra || funciones.length === 0 ? armados : armados.filter(a => a.puedo);
+  // La fila es interna (para detectar cambios): no sale en la respuesta.
+  const visibles = armados.map(({ fila: _fila, ...a }) => a);
+  return administra || funciones.length === 0 ? visibles : visibles.filter(a => a.puedo);
 };
 
 /** Monta o publica quien administra, o quien tiene la función de la clase del anuncio para su marca. */
@@ -286,7 +400,12 @@ export const montar = async (tenant: TenantContext, id: string, body: { platafor
   if (!plataforma || !idEnPlataforma) throw new TenantError('Falta la plataforma o el ID del anuncio', 400);
   const fecha = typeof body.montadoEn === 'string' && body.montadoEn ? new Date(body.montadoEn) : new Date();
   if (Number.isNaN(fecha.getTime())) throw new TenantError('La fecha no es válida', 400);
-  await registrar(tenant, a, { estado: 'MONTADO', plataforma, idEnPlataforma, montadoEn: fecha, montadoPorId: tenant.userId, novedad: null }, { tipo: 'MONTADO', detalle: `${plataforma} · ${idEnPlataforma}` });
+  await registrar(
+    tenant,
+    a,
+    { estado: 'MONTADO', plataforma, idEnPlataforma, montadoEn: fecha, montadoPorId: tenant.userId, novedad: null, huella: a.huella },
+    { tipo: 'MONTADO', detalle: `${plataforma} · ${idEnPlataforma}` }
+  );
   return uno(tenant, id);
 };
 
@@ -408,7 +527,7 @@ export const autorizar = async (tenant: TenantContext, ids: unknown) => {
     if (a.campana?.modoAprobacion === 'CLIENTE') throw new TenantError('Esta campaña la aprueba el cliente: mándale el enlace', 409);
     if (!a.campana?.puedoAutorizar) throw new TenantError('La implementación la autoriza quien aprueba la campaña', 403);
     if (a.estado !== 'POR_APROBAR' || !a.listo) continue;
-    await registrar(tenant, a, { estado: 'POR_MONTAR', novedad: null }, { tipo: 'AUTORIZADO' });
+    await registrar(tenant, a, { estado: 'POR_MONTAR', novedad: null, huella: a.huella }, { tipo: 'AUTORIZADO' });
     hechos.push(id);
   }
   return { autorizados: hechos.length };
@@ -448,18 +567,22 @@ export const enlaceParaElCliente = async (tenant: TenantContext, campanaId: unkn
   if (campana.modoAprobacion !== 'CLIENTE') throw new TenantError('Esta campaña la aprueba el equipo: autorízala desde Implementación', 409);
   if (!canManage(tenant.role) && !apruebaLaCampana(tenant.userId, campana))
     throw new TenantError('El enlace lo crea quien aprueba la campaña o quien administra', 403);
-  const abierto = await enlaceAbierto(tenant.workspaceId, campana.id);
-  if (abierto) return abierto;
   const deLaCampana = (await armar(tenant, { clientId: campana.clientId })).filter(a => a.campana?.id === campana.id);
   const listos = deLaCampana.filter(a => a.estado === 'POR_APROBAR' && a.listo);
+  // Si ya hay un enlace abierto y no hay nada nuevo, se comparte el mismo. Si hay algo nuevo para aprobar —lo que
+  // volvió por un cambio, o lo que quedó listo después—, va en un enlace nuevo: el abierto no lo tiene.
+  if (!listos.length) {
+    const abierto = await enlaceAbierto(tenant.workspaceId, campana.id);
+    if (abierto) return abierto;
+  }
   if (!listos.length) throw new TenantError('No hay nada listo para el cliente: falta el destino o la fecha, o ya está aprobado', 409);
   const sesion = await prisma.$transaction(async tx => {
     const anuncioIds: string[] = [];
     for (const a of listos) {
       const anuncio = await tx.anuncio.upsert({
         where: a.piezaId ? { piezaId: a.piezaId } : { conjuntoId: a.conjuntoId! },
-        create: { workspaceId: tenant.workspaceId, clientId: a.clientId, projectId: campana.id, piezaId: a.piezaId, conjuntoId: a.conjuntoId, estado: 'CON_EL_CLIENTE' },
-        update: { estado: 'CON_EL_CLIENTE', projectId: campana.id },
+        create: { workspaceId: tenant.workspaceId, clientId: a.clientId, projectId: campana.id, piezaId: a.piezaId, conjuntoId: a.conjuntoId, estado: 'CON_EL_CLIENTE', huella: a.huella },
+        update: { estado: 'CON_EL_CLIENTE', projectId: campana.id, huella: a.huella },
       });
       await tx.anuncioEvento.create({ data: { anuncioId: anuncio.id, tipo: 'ENVIADO_AL_CLIENTE', autorId: tenant.userId } });
       anuncioIds.push(anuncio.id);
@@ -645,7 +768,7 @@ export const eficienciaDeAnuncios = async (campanas: { id: string; workspaceId: 
   const candidatos = (
     await Promise.all(
       // Un usuario que no existe y es dueño: ve todo, sin el filtro por función del trafficker o del community.
-      porWorkspace.map(workspaceId => armar({ workspaceId, userId: 'control', role: 'OWNER' }, {}))
+      porWorkspace.map(workspaceId => armar({ workspaceId, userId: 'control', role: 'OWNER' }, {}, { detectar: false }))
     )
   ).flat();
   const filas = await prisma.anuncio.findMany({
@@ -700,10 +823,25 @@ export const quienesMontan = async (workspaceId: string, clientId: string) => {
   return { trafficker: de('TRAFFICKER'), community: de('COMMUNITY') };
 };
 
+/** De quién depende el siguiente paso de un anuncio (Mi cola, 2026-12-02): qué falta, qué función lo tiene y con nombre. */
+export interface DependeDe {
+  /** «Falta el destino», «Por aprobar», «Con el cliente», «Te toca montar». */
+  texto: string;
+  /** La función que lo tiene: Planning, Aprobación, Trafficker, Community, Responsable, Administración o Cliente. */
+  rol: string;
+  quienes: { id: string; nombre: string }[];
+  /** Si el siguiente paso es de quien mira. */
+  tuyo: boolean;
+}
+
 /**
  * «Mi cola» (F5, 2026-11-25; el plan de Implementación, pantalla 7): lo que le toca a quien mira en todas las marcas con
  * Implementación, por fecha de salida. Montar o publicar lo aprobado (si tiene la función o administra), autorizar lo
  * listo de las campañas internas que aprueba y corregir lo devuelto con novedad en las que aprueba. Sin fecha, al final.
+ *
+ * Desde el 2026-12-02 («debe mostrar siempre de quién depende para su avance»): también sale lo que le toca pero espera
+ * a otro —lo que monta o aprueba, bloqueado por Planning, por un aprobador o por el cliente—, y cada anuncio dice de
+ * quién depende el siguiente paso, con nombre. Sin nadie con la función, quien administra (como la barra «Ahora»).
  */
 export const miCola = async (tenant: TenantContext) => {
   const marcas = await prisma.client.findMany({
@@ -712,15 +850,67 @@ export const miCola = async (tenant: TenantContext) => {
   });
   if (!marcas.length) return [];
   const nombre = new Map(marcas.map(m => [m.id, m.name]));
-  const anuncios = (await armar(tenant, {})).filter(a => nombre.has(a.clientId));
+  const yo = tenant.userId;
+  // Le toca lo que monta o publica (su función, o todo si administra) y lo de las campañas que aprueba.
+  const anuncios = (await armar(tenant, {})).filter(
+    a => nombre.has(a.clientId) && a.estado !== 'MONTADO' && (a.puedo || Boolean(a.campana?.aprueban.some(p => p.id === yo)))
+  );
+  if (!anuncios.length) return [];
+
+  // Para nombrar a quién le toca: Planning de cada marca, el responsable de cada campaña y, si falta alguien, quien administra.
+  const [planning, administran, responsables] = await Promise.all([
+    prisma.miembroFuncion.findMany({
+      where: { workspaceId: tenant.workspaceId, funcion: 'PLANNING' },
+      select: { clientId: true, user: { select: { id: true, name: true } } },
+    }),
+    prisma.membership.findMany({
+      where: { workspaceId: tenant.workspaceId, role: { in: ['OWNER', 'ADMIN'] } },
+      select: { user: { select: { id: true, name: true } } },
+    }),
+    prisma.project.findMany({
+      where: { id: { in: [...new Set(anuncios.map(a => a.campana?.id).filter((id): id is string => !!id))] } },
+      select: { id: true, responsable: { select: { id: true, name: true } } },
+    }),
+  ]);
+  const admins = [...new Map(administran.map(m => [m.user.id, { id: m.user.id, nombre: m.user.name }])).values()];
+  const planningDe = (clientId: string) => [
+    ...new Map(planning.filter(f => !f.clientId || f.clientId === clientId).map(f => [f.user.id, { id: f.user.id, nombre: f.user.name }])).values(),
+  ];
+  const responsableDe = new Map(responsables.map(c => [c.id, c.responsable ? [{ id: c.responsable.id, nombre: c.responsable.name }] : []]));
+  const con = (texto: string, rol: string, quienes: { id: string; nombre: string }[]): DependeDe => {
+    const nadie = quienes.length === 0;
+    const ps = nadie ? admins : quienes;
+    return { texto, rol: nadie ? 'Administración' : rol, quienes: ps, tuyo: ps.some(p => p.id === yo) };
+  };
+
+  const dependeDe = (a: (typeof anuncios)[number]): DependeDe => {
+    const c = a.campana;
+    const aprueban = c?.aprueban ?? [];
+    if (a.estado === 'POR_APROBAR' && !a.listo) {
+      const bloquean = a.faltas.filter(f => f.bloquea);
+      const texto = bloquean.length > 1 ? 'Falta el destino y la fecha' : bloquean[0]?.que === 'fecha' ? 'Falta la fecha de salida' : 'Falta el destino';
+      // Con sábana los pega Planning en la línea; sin sábana, el responsable de la campaña (o quien administra).
+      return a.linea ? con(texto, 'Planning', planningDe(a.clientId)) : con(texto, 'Responsable', (c && responsableDe.get(c.id)) ?? []);
+    }
+    if (a.estado === 'POR_APROBAR' && c?.modoAprobacion === 'CLIENTE') {
+      const d = con('Por mandar al cliente', 'Aprobación', aprueban);
+      // El enlace también lo crea quien administra.
+      return c.puedoEnlace && !d.tuyo ? { ...d, tuyo: true } : d;
+    }
+    if (a.estado === 'POR_APROBAR') return con(a.cambio ? 'Cambió: por aprobar otra vez' : 'Por aprobar', 'Aprobación', aprueban);
+    if (a.estado === 'CON_EL_CLIENTE') return { texto: 'Con el cliente', rol: 'Cliente', quienes: [], tuyo: false };
+    if (a.estado === 'CON_NOVEDAD') return con('Devuelto con novedad', 'Aprobación', aprueban);
+    // Por montar: el trafficker, o el community si es de redes sociales.
+    const d = con(a.accion === 'publicar' ? 'Por publicar' : 'Por montar', a.accion === 'publicar' ? 'Community' : 'Trafficker', a.montan);
+    return a.puedo ? { ...d, tuyo: true } : d;
+  };
   const tareaDe = (a: (typeof anuncios)[number]) => {
     if (a.estado === 'POR_MONTAR' && a.puedo) return a.accion === 'publicar' ? ('publicar' as const) : ('montar' as const);
     if (a.estado === 'POR_APROBAR' && a.listo && a.campana?.modoAprobacion === 'INTERNA' && a.campana.puedoAutorizar) return 'autorizar' as const;
-    if (a.estado === 'CON_NOVEDAD' && a.campana?.aprueban.some(p => p.id === tenant.userId)) return 'corregir' as const;
+    if (a.estado === 'CON_NOVEDAD' && a.campana?.aprueban.some(p => p.id === yo)) return 'corregir' as const;
     return null;
   };
   return anuncios
-    .map(a => ({ ...a, marca: nombre.get(a.clientId)!, tarea: tareaDe(a) }))
-    .filter((a): a is typeof a & { tarea: NonNullable<ReturnType<typeof tareaDe>> } => a.tarea !== null)
+    .map(a => ({ ...a, marca: nombre.get(a.clientId)!, tarea: tareaDe(a), depende: dependeDe(a) }))
     .sort((x, y) => (x.linea?.desde ?? '9999').localeCompare(y.linea?.desde ?? '9999') || x.marca.localeCompare(y.marca));
 };

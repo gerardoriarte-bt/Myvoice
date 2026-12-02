@@ -5,6 +5,8 @@ import { SCREENS } from '../../screens';
 import { cdmApi, libraryApi } from '../../services/api';
 import type { EtapaDeFunnel, MedioDetalle, MedioResumen, PlanningDetalle, PlanningResumen, Project } from '../../types';
 import { nombreDeClase } from './clases';
+import { ZONA_PLATAFORMA } from '../../constants';
+import SabanaPorEtapa from './SabanaPorEtapa';
 
 /**
  * Los plannings de la marca (F3; en el `.pen`, P1 a P5). P1 lista lo que pide atención; un planning se arma en
@@ -94,9 +96,10 @@ export default function Plannings({ marcaId, marcaNombre, campanaId, onAviso }: 
   if (!lista) return <div className="h-48" />;
 
   const grupos: { titulo: string; estados: PlanningResumen['estado'][] }[] = [
+    // Como el `.pen` (P1): lo que espera decisión, lo aprobado y, al final, lo que todavía no se envió.
     { titulo: 'Por aprobar', estados: ['POR_APROBAR', 'CON_EL_CLIENTE'] },
-    { titulo: 'Sin enviar', estados: ['EN_ARMADO', 'DEVUELTO'] },
     { titulo: 'Aprobados', estados: ['APROBADO'] },
+    { titulo: 'Sin enviar', estados: ['EN_ARMADO', 'DEVUELTO'] },
   ];
 
   return (
@@ -608,7 +611,104 @@ function ElegirMedios({
   );
 }
 
-/** P4 · La sábana, y P5 · aprobarla, cuando quien mira es el responsable y está por aprobar. */
+type Linea = PlanningDetalle['lineas'][number];
+
+/**
+ * P4b · En qué ubicaciones sale una línea. Cada ubicación muestra su largo por texto («—» si no lo lleva), su
+ * alerta a la vista y, abajo, qué ubicación fija el largo de cada texto del pedido: el más corto entre las
+ * elegidas (decisión 18), la misma regla con que el servidor arma `textos` y el pedido de copy.
+ */
+function UbicacionesDeLinea({
+  linea: l,
+  elegidas,
+  puede,
+  onCambio,
+}: {
+  linea: Linea;
+  elegidas: string[];
+  puede: boolean;
+  onCambio: (ids: string[]) => void;
+}) {
+  // Todos los textos que lleva alguna ubicación, en orden: así cada una dice cuáles no lleva.
+  const claves: { clave: string; nombre: string }[] = [];
+  for (const u of l.ubicaciones) for (const t of u.largos ?? []) if (!claves.some(c => c.clave === t.clave)) claves.push({ clave: t.clave, nombre: t.nombre });
+  const fija = (t: Linea['textos'][number]) => {
+    if (t.fijaElLargo) return `lo fija ${t.fijaElLargo}`;
+    if (t.maximo == null) return 'sin límite';
+    const llevan = l.ubicaciones.filter(u => elegidas.includes(u.id) && u.largos?.some(x => x.clave === t.clave && x.maximo === t.maximo));
+    if (llevan.length === 1) return `lo fija ${llevan[0].nombre}`;
+    if (llevan.length > 1) return llevan.length === elegidas.length ? 'igual en todas las elegidas' : `igual en ${llevan.map(u => u.nombre).join(', ')}`;
+    return '';
+  };
+  return (
+    <div className="space-y-3">
+      <p className="text-[11.5px] text-[#6E6E73]">
+        Elige dónde sale esta línea. Sin elegir, no está lista y la sábana no se puede enviar. El largo de cada texto para Copywriting es el más
+        corto entre las ubicaciones elegidas.
+      </p>
+      <div className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
+        {l.ubicaciones.map(u => {
+          const marcada = elegidas.includes(u.id);
+          return (
+            <label key={u.id} className="flex items-start gap-2 rounded-md border border-[rgba(0,0,0,0.06)] bg-white px-2.5 py-2 text-[12px] text-[#3A3A3C]">
+              <input
+                type="checkbox"
+                checked={marcada}
+                disabled={!puede}
+                onChange={() => onCambio(marcada ? elegidas.filter(x => x !== u.id) : [...elegidas, u.id])}
+                className="mt-0.5"
+              />
+              <span className="min-w-0">
+                <span className="font-semibold text-[#1D1D1F]">{u.nombre}</span>
+                {u.porConfirmar && <span className="ml-1 text-amber-700">· por confirmar</span>}
+                <span className="block text-[11.5px] text-[#6E6E73]">
+                  {claves.length
+                    ? claves
+                        .map(c => {
+                          const largo = u.largos?.find(x => x.clave === c.clave);
+                          return `${c.nombre} ${largo ? (largo.maximo ?? 'sin límite') : '—'}`;
+                        })
+                        .join(' · ')
+                    : 'Sin textos'}
+                </span>
+                {u.alertaTexto && <span className="mt-0.5 block text-[11.5px] text-amber-700">{u.alertaTexto}</span>}
+              </span>
+            </label>
+          );
+        })}
+      </div>
+      {elegidas.length > 0 && l.textos.length > 0 && (
+        <div className="text-[12px] text-[#3A3A3C]">
+          <span className="font-semibold text-[#1D1D1F]">El pedido a Copywriting:</span>
+          {[
+            { titulo: null, textos: l.textos.filter(t => t.zona !== 'copyOut') },
+            { titulo: ZONA_PLATAFORMA, textos: l.textos.filter(t => t.zona === 'copyOut') },
+          ]
+            .filter(g => g.textos.length)
+            .map(g => (
+              <div key={g.titulo ?? 'arte'} className="mt-1">
+                {g.titulo && <p className="text-[11px] font-semibold text-[#6E6E73]">{g.titulo}</p>}
+                <ul className="space-y-0.5">
+                  {g.textos.map(t => {
+                    const quien = fija(t);
+                    return (
+                      <li key={t.clave}>
+                        {t.repeticiones > 1 ? `${t.repeticiones} × ` : ''}
+                        {t.nombre} {t.maximo ?? ''}
+                        {quien && <span className="text-[#6E6E73]">: {quien}</span>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** P4 · La sábana, y P5 · aprobarla: por aprobar, se ve agrupada por etapa como la ve el cliente. */
 function Sabana({
   planning: p,
   onMedios,
@@ -634,13 +734,57 @@ function Sabana({
   const [abierta, setAbierta] = React.useState<string | null>(null);
   // P6 (F5): la línea cuyo destino y UTM se están viendo o pegando.
   const [destinoDe, setDestinoDe] = React.useState<string | null>(null);
-  const textos = (l: PlanningDetalle['lineas'][number]) =>
-    l.textos
-      .map(t => `${t.repeticiones > 1 ? `${t.repeticiones} ` : ''}${t.nombre.toLowerCase()}${t.maximo ? ` ${t.maximo}` : ''}`)
-      .join(' · ');
+  // P5: quién la envió y cuándo (el último envío de esta versión).
+  const envio = p.eventos.filter(e => e.tipo === 'ENVIADO').sort((x, y) => y.fecha.localeCompare(x.fecha))[0];
+  const uno = (t: Linea['textos'][number]) => `${t.repeticiones > 1 ? `${t.repeticiones} ` : ''}${t.nombre.toLowerCase()}${t.maximo ? ` ${t.maximo}` : ''}`;
+  // Lo del arte primero; el caption aparte, con su rótulo: va en la publicación, no en el arte.
+  const textos = (l: Linea) => {
+    const arte = l.textos.filter(t => t.zona !== 'copyOut').map(uno).join(' · ');
+    const caption = l.textos.filter(t => t.zona === 'copyOut').map(uno).join(' · ');
+    return [arte, caption && `${ZONA_PLATAFORMA}: ${caption}`].filter(Boolean).join(' │ ');
+  };
+  // Selección explícita (2026-12-02): mientras se arma, una lista vacía es «sin elegir». En lo ya enviado o aprobado
+  // antes de la regla, vacía seguía queriendo decir «todas»: se muestra así.
+  const enArmado = p.estado === 'EN_ARMADO' || p.estado === 'DEVUELTO';
+  const sinElegir = (l: Linea) => enArmado && !!l.faltanUbicaciones;
+  const elegidasDe = (l: Linea) => (l.ubicacionIds.length ? l.ubicacionIds : enArmado ? [] : l.ubicaciones.map(u => u.id));
+  const faltan = p.lineas.filter(sinElegir).length;
+  const motivoParaNoEnviar = !p.aprueba
+    ? 'Falta el responsable de la campaña'
+    : faltan
+      ? `Elige las ubicaciones de ${contar(faltan, 'línea', 'líneas')}`
+      : null;
+  // P5: quien decide (y quien espera la decisión) ve la sábana como la ve el cliente, no la tabla de armado.
+  const enDecision = p.estado === 'POR_APROBAR';
 
   return (
     <div className="space-y-4">
+      {enDecision && (
+        <>
+          {envio && (
+            <p className="text-[12.5px] text-[#6E6E73]">
+              Enviada{envio.autor ? ` por ${envio.autor}` : ''} ·{' '}
+              {new Date(envio.fecha).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
+            </p>
+          )}
+          <SabanaPorEtapa
+            desde={p.desde}
+            hasta={p.hasta}
+            etapas={p.etapas}
+            lineas={p.lineas.map(l => ({
+              id: l.id,
+              medio: l.medio.nombre,
+              formato: l.formato.nombre,
+              medidas: l.medidas,
+              etapa: l.etapa,
+              piezas: l.piezas,
+              desde: l.desde,
+              hasta: l.hasta,
+            }))}
+          />
+        </>
+      )}
+      {!enDecision && (
       <section className="overflow-hidden rounded-[12px] border border-[rgba(0,0,0,0.08)] bg-white">
         <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
           <h3 className="text-[15px] font-bold text-[#1D1D1F]">Sábana</h3>
@@ -672,9 +816,10 @@ function Sabana({
                       <button
                         type="button"
                         onClick={() => setAbierta(abierta === l.id ? null : l.id)}
-                        className="mt-0.5 block text-[11.5px] font-semibold text-[#047857] hover:underline"
+                        className={`mt-0.5 block text-[11.5px] font-semibold hover:underline ${sinElegir(l) ? 'text-amber-700' : 'text-[#047857]'}`}
                       >
-                        Ubicaciones · {l.ubicacionIds.length || l.ubicaciones.length} de {l.ubicaciones.length} {abierta === l.id ? '▴' : '▾'}
+                        {sinElegir(l) ? 'Elige las ubicaciones' : 'Ubicaciones'} · {elegidasDe(l).length} de {l.ubicaciones.length}{' '}
+                        {abierta === l.id ? '▴' : '▾'}
                       </button>
                     )}
                   </td>
@@ -682,9 +827,17 @@ function Sabana({
                   <td className="px-3 py-2 text-[#3A3A3C]">{nombreEtapa(l.etapa)}</td>
                   <td className="px-3 py-2 font-semibold tabular-nums">{l.piezas}</td>
                   <td className="px-3 py-2 text-[#6E6E73]">{rango(l.desde ?? p.desde, l.hasta ?? p.hasta)}</td>
-                  <td className="px-3 py-2 text-[11.5px] text-[#6E6E73]">{textos(l)}</td>
+                  <td className="px-3 py-2 text-[11.5px] text-[#6E6E73]">
+                    {sinElegir(l) ? <span className="text-amber-700">El largo sale de las ubicaciones que elijas</span> : textos(l)}
+                  </td>
                   <td className="px-3 py-2 text-[11.5px]">
-                    {l.porConfirmar ? <span className="text-amber-700">Ubicación por confirmar</span> : <span className="text-[#047857]">Listo</span>}
+                    {sinElegir(l) ? (
+                      <span className="text-amber-700">Faltan las ubicaciones</span>
+                    ) : l.porConfirmar ? (
+                      <span className="text-amber-700">Ubicación por confirmar</span>
+                    ) : (
+                      <span className="text-[#047857]">Listo</span>
+                    )}
                     {/* Cada línea tiene un destino o la marca «No lleva destino»: lo que no lleva URL se decide (2026-11-24). */}
                     {(p.puedo.destino || l.destino || l.sinDestino) && (
                       <button
@@ -713,30 +866,12 @@ function Sabana({
                 {abierta === l.id && (
                   <tr className="bg-[#FAFAFA]">
                     <td colSpan={8} className="px-3 py-3">
-                      <p className="mb-2 text-[11.5px] text-[#6E6E73]">
-                        Dónde sale esta línea. El largo de cada texto para Copywriting es el más corto entre las ubicaciones elegidas.
-                      </p>
-                      <div className="grid grid-cols-1 gap-1 md:grid-cols-2 xl:grid-cols-3">
-                        {l.ubicaciones.map(u => {
-                          const marcada = !l.ubicacionIds.length || l.ubicacionIds.includes(u.id);
-                          const actuales = l.ubicacionIds.length ? l.ubicacionIds : l.ubicaciones.map(x => x.id);
-                          return (
-                            <label key={u.id} className="flex items-start gap-2 text-[12px] text-[#3A3A3C]" title={u.alertaTexto ?? undefined}>
-                              <input
-                                type="checkbox"
-                                checked={marcada}
-                                disabled={!p.puedo.editar || (marcada && actuales.length === 1)}
-                                onChange={() => onUbicaciones(l.id, marcada ? actuales.filter(x => x !== u.id) : [...actuales, u.id])}
-                                className="mt-0.5"
-                              />
-                              <span>
-                                {u.nombre}
-                                {u.porConfirmar && <span className="ml-1 text-amber-700">· por confirmar</span>}
-                              </span>
-                            </label>
-                          );
-                        })}
-                      </div>
+                      <UbicacionesDeLinea
+                        linea={l}
+                        elegidas={elegidasDe(l)}
+                        puede={p.puedo.editar}
+                        onCambio={ids => onUbicaciones(l.id, ids)}
+                      />
                     </td>
                   </tr>
                 )}
@@ -746,6 +881,7 @@ function Sabana({
           </table>
         </div>
       </section>
+      )}
 
       <section className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         <div className="rounded-[12px] border border-[rgba(0,0,0,0.08)] bg-white p-4 text-[12.5px] text-[#3A3A3C]">
@@ -756,7 +892,7 @@ function Sabana({
           <p className="mt-1">
             <strong>Producción</strong> recibe {p.resumen.piezas} piezas con sus medidas, cada una sabiendo su formato y su etapa.
           </p>
-          <p className="mt-2 text-[11.5px] text-[#86868B]">Por ahora a Copywriting le llega un aviso; los pedidos con el largo de cada texto llegan en la próxima entrega.</p>
+          <p className="mt-2 text-[11.5px] text-[#86868B]">A quienes escriben les llega un aviso; a quien la armó, la decisión.</p>
         </div>
         <div className="rounded-[12px] border border-[rgba(0,0,0,0.08)] bg-white p-4">
           <h3 className="text-[13px] font-bold text-[#1D1D1F]">{p.aprueban.length > 1 ? 'La aprueba cualquiera de ellos' : 'La aprueba'}</h3>
@@ -765,8 +901,17 @@ function Sabana({
             {p.campana.modoAprobacion === 'CLIENTE' ? ' · después, el cliente por enlace' : ''}
           </p>
           {p.aprueba && <QuienesAprueban campanaId={p.campana.id} />}
-          {p.estado === 'POR_APROBAR' && !p.puedo.decidir && <p className="mt-2 text-[12.5px] text-amber-700">Enviada: espera a {nombres(p.aprueban)}.</p>}
-          {p.estado === 'APROBADO' && <p className="mt-2 text-[12.5px] font-semibold text-[#047857]">Aprobada.</p>}
+          {envio && p.estado !== 'EN_ARMADO' && !enDecision && (
+            <p className="mt-2 text-[12px] text-[#6E6E73]">
+              Enviada{envio.autor ? ` por ${envio.autor}` : ''} · {new Date(envio.fecha).toLocaleString('es-CO', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
+            </p>
+          )}
+          {p.estado === 'POR_APROBAR' && !p.puedo.decidir && <p className="mt-2 text-[12.5px] text-amber-700">Espera a {nombres(p.aprueban)}.</p>}
+          {p.estado === 'APROBADO' && (
+            <p className="mt-2 text-[12.5px] font-semibold text-[#047857]">
+              Aprobada: Copywriting ya tiene sus {p.resumen.lineas} {p.resumen.lineas === 1 ? 'pedido' : 'pedidos'} de copy.
+            </p>
+          )}
           {p.estado === 'CON_EL_CLIENTE' && (
             <p className="mt-2 text-[12.5px] text-amber-700">
               El equipo la aprobó. Falta el cliente: {p.enlace ? 'el enlace ya está creado.' : 'crea el enlace y compártelo.'}
@@ -804,9 +949,12 @@ function Sabana({
           <span />
         )}
         {p.puedo.enviar && (
-          <button type="button" onClick={onEnviar} disabled={!p.aprueba} className={primario}>
-            Enviar a aprobación
-          </button>
+          <div className="flex items-center gap-2">
+            {motivoParaNoEnviar && <span className="text-[12px] text-amber-700">{motivoParaNoEnviar}</span>}
+            <button type="button" onClick={onEnviar} disabled={!!motivoParaNoEnviar} className={primario}>
+              Enviar a aprobación
+            </button>
+          </div>
         )}
         {p.puedo.enviarAlCliente && (
           <div className="flex items-center gap-2">

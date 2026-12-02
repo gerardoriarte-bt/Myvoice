@@ -26,6 +26,10 @@ model Anuncio {
   montadoPorId    String?
   /// La última novedad, cuando el trafficker lo devolvió.
   novedad         String?
+  /// Lo que se aprobó para implementar (2026-11-30): un hash por parte —textos, pieza, destino, fechas— guardado al
+  /// autorizar, al mandar al cliente y al montar. Si al leer no coincide, el anuncio cambió después de aprobado y
+  /// vuelve solo a «por aprobar» (`anuncios.ts`, `detectarCambios`).
+  huella          Json?
   createdAt       DateTime            @default(now())
   updatedAt       DateTime            @updatedAt
   itemsDeRevision ReviewSessionItem[]
@@ -67,4 +71,6 @@ enum TipoEventoAnuncio {
   DEVUELTO
   DESTINO
   REABIERTO
+  /// Cambió el texto, la pieza, el destino o las fechas después de aprobado: volvió a «por aprobar» (2026-11-30).
+  CAMBIO
 }

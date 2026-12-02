@@ -11,7 +11,11 @@
 
 import { readFileSync } from 'node:fs';
 import { ClaseDeMedio, PrismaClient } from '@prisma/client';
-import { aplicarCarga, planificarCarga, PlanillaDeMedio, PlanDeCarga } from '../src/cdm/biblioteca/cargarPlanilla.js';
+import { aplicarCarga, planificarCarga, PlanillaDeMedio, PlanDeCarga, registrarTextosDelCanal } from '../src/cdm/biblioteca/cargarPlanilla.js';
+import { textosDelCanal } from '../src/channels/registry.js';
+
+// Como en `routes/index.ts`: sin esto, un «Caption» de la planilla no sabe a qué texto del canal va.
+registrarTextosDelCanal(textosDelCanal);
 
 const prisma = new PrismaClient();
 const args = process.argv.slice(2);
@@ -27,6 +31,10 @@ const mostrar = (plan: PlanDeCarga) => {
   if (plan.errores.length) {
     console.log(`  ${plan.errores.length} filas con errores (no se cargan):`);
     for (const e of plan.errores) console.log(`    ${e}`);
+  }
+  if (plan.avisos.length) {
+    console.log(`  ${plan.avisos.length} textos que no se cargan (la fila sí):`);
+    for (const a of plan.avisos) console.log(`    ${a}`);
   }
 };
 

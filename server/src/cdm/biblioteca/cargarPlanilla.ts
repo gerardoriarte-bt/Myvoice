@@ -75,6 +75,8 @@ export interface FormatoPlaneado {
   pesoMaximo: string | null;
   guia: { lienzo: { ancho: number; alto: number } | null; zonaSegura: ZonaSegura | null };
   ubicaciones: UbicacionPlaneada[];
+  /** El canal que escribe sus textos, si la fila lo dice (búsqueda: `Google Ads`, 2026-11-30); si no, el de la planilla. */
+  canal?: string;
 }
 
 export interface PlanDeCarga {
@@ -92,6 +94,8 @@ export interface PlanDeCarga {
   leidas: { imagen: number; video: number };
   alertas: { numero: number; ubicacion: string; inconsistencia: string; accion: string }[];
   errores: string[];
+  /** Textos de la planilla que no se cargaron (un «Caption» sin un texto único en su canal, un nombre que no se conoce): la fila sí se carga. */
+  avisos: string[];
 }
 
 // ---------------------------------------------------------------------------------------------- lectura
@@ -142,15 +146,87 @@ const CLAVE_DE_TEXTO: Record<string, { clave: string; nombre: string }> = {
   // Los que van dentro del arte (columna «En la pieza»): banners, intersticiales y videos sin textos de plataforma.
   titular: { clave: 'titular', nombre: 'Titular' },
   'llamado a la accion': { clave: 'llamado', nombre: 'Llamado a la acción' },
+  // Búsqueda con extensiones (2026-11-30): los escribe el canal Google Ads, con sus propios slots. Nombres que no chocan
+  // con los de arriba, porque el precio y el formulario también tienen «Descripción» y el anuncio, otra.
+  'titulo de busqueda': { clave: 'shortTitle', nombre: 'Título' },
+  'descripcion de busqueda': { clave: 'description', nombre: 'Descripción' },
+  'texto del enlace': { clave: 'enlaceTexto', nombre: 'Texto del enlace de sitio' },
+  'descripcion del enlace': { clave: 'enlaceDescripcion', nombre: 'Descripción del enlace de sitio' },
+  'texto destacado': { clave: 'destacado', nombre: 'Texto destacado' },
+  'valor del fragmento': { clave: 'fragmento', nombre: 'Valor del fragmento estructurado' },
+  'encabezado del precio': { clave: 'precioEncabezado', nombre: 'Encabezado del precio' },
+  'descripcion del precio': { clave: 'precioDescripcion', nombre: 'Descripción del precio' },
+  'articulo de la promocion': { clave: 'promocion', nombre: 'Artículo de la promoción' },
+  'titulo del formulario': { clave: 'formularioTitulo', nombre: 'Título del formulario' },
+  'descripcion del formulario': { clave: 'formularioDescripcion', nombre: 'Descripción del formulario' },
+  'aviso legal': { clave: 'avisoLegal', nombre: 'Aviso legal' },
 };
 const sinTildes = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
-const textosEnColumna = (v: unknown, zona: ZonaDeCampo = ZonaDeCampo.PLATAFORMA): CampoPlaneado[] => {
+
+/**
+ * Los textos que escribe cada canal del motor (id del slot, su nombre y su zona), sin los de legado. Son de My Voice
+ * y CDM no lo importa: la plataforma registra al arrancar la función que los responde (`routes/index.ts`, y
+ * `cdm:importar`). Sin registrar, el caption no se puede ubicar y la planilla lo avisa.
+ */
+export type TextoDelCanal = { clave: string; nombre: string; zona: 'pieza' | 'copyOut' | 'indicacion' };
+type TextosDelCanal = (canal: string) => TextoDelCanal[] | null;
+let textosDelCanal: TextosDelCanal = () => null;
+export const registrarTextosDelCanal = (fn: TextosDelCanal) => {
+  textosDelCanal = fn;
+};
+
+/**
+ * El caption es el texto que va en la plataforma, no en el arte, y cada canal lo nombra a su manera (2026-12-02):
+ * Reel y TikTok «Caption», YouTube «Descripción»; en Post y Carrusel son tres textos (primera línea, cuerpo,
+ * hashtags) y la Historia no lleva. Una planilla que dice «Caption» va al único texto de plataforma del canal; si
+ * el canal tiene varios o ninguno, se avisa en vez de adivinar.
+ */
+const CAPTION = new Set(['caption', 'copy out', 'copy de la publicacion']);
+
+type Resuelto = { clave: string; nombre: string } | { aviso: string };
+const resolverTexto = (nombre: string, canal: string): Resuelto => {
+  const n = sinTildes(nombre);
+  const propios = textosDelCanal(canal);
+  if (CAPTION.has(n)) {
+    if (!propios) return { aviso: `«${nombre}» no se cargó: el canal «${canal}» no es del motor y no se sabe cuál es su caption` };
+    const enPlataforma = propios.filter(t => t.zona === 'copyOut');
+    if (enPlataforma.length === 1) return { clave: enPlataforma[0].clave, nombre: enPlataforma[0].nombre };
+    return {
+      aviso: enPlataforma.length
+        ? `«${nombre}» no se cargó: en ${canal} el caption son varios textos (${enPlataforma.map(t => t.nombre).join(', ')}); ponlos por separado en la columna Textos`
+        : `«${nombre}» no se cargó: ${canal} no lleva caption`,
+    };
+  }
+  const def = CLAVE_DE_TEXTO[n];
+  // Un nombre que el canal usa para otro texto gana sobre el mapa general: «Cuerpo» es la descripción en DV360 y
+  // el cuerpo del caption en Instagram; «Descripción» en YouTube es su `description`. Si el canal ya escribe la
+  // clave del mapa, no se toca (Google no cambia de versión).
+  if (propios && !(def && propios.some(t => t.clave === def.clave))) {
+    const mismo = propios.find(t => sinTildes(t.nombre) === n);
+    if (mismo) return { clave: mismo.clave, nombre: mismo.nombre };
+  }
+  return def ?? { aviso: `«${nombre}» no se cargó: no es un texto conocido${propios ? ` de ${canal}` : ''}` };
+};
+
+const textosEnColumna = (
+  v: unknown,
+  canal: string,
+  aviso: (s: string) => void,
+  zona: ZonaDeCampo = ZonaDeCampo.PLATAFORMA
+): CampoPlaneado[] => {
   const s = texto(v);
   if (!s) return [];
   return s.split('·').flatMap(tramo => {
     const m = /^(.+?)\s*(?:\((\d+)\s*-\s*(\d+)\))?\s*:\s*(\d+)\s*$/.exec(tramo.trim());
-    const def = m ? CLAVE_DE_TEXTO[sinTildes(m[1])] : undefined;
-    if (!m || !def) return [];
+    if (!m) {
+      aviso(`«${tramo.trim()}» no se cargó: se espera «Nombre: largo» o «Nombre (mín-máx): largo»`);
+      return [];
+    }
+    const def = resolverTexto(m[1].trim(), canal);
+    if ('aviso' in def) {
+      aviso(def.aviso);
+      return [];
+    }
     const cuantos = m[3] ? Number(m[3]) : 1;
     return [{ clave: def.clave, nombre: def.nombre, zona, minimo: null, maximo: Number(m[4]), ...(cuantos > 1 ? { repeticiones: cuantos } : {}) }];
   });
@@ -207,8 +283,10 @@ const DETALLES: [string, string][] = [
 ];
 
 /** Agrupa las filas por pieza maestra. Lo que no se puede leer va a `errores` y no se carga. */
-export const leerPlanilla = (p: PlanillaDeMedio): { formatos: FormatoPlaneado[]; errores: string[] } => {
+export const leerPlanilla = (p: PlanillaDeMedio): { formatos: FormatoPlaneado[]; errores: string[]; avisos: string[] } => {
   const errores: string[] = [];
+  const avisos: string[] = [];
+  const numeroDeFila = new Map(p.especificaciones.map((fila, i) => [fila, i + 2]));
   const grupos = new Map<string, { tipo: TipoDeArchivo; proporcion: string; filas: Record<string, unknown>[]; nombre?: string }>();
   p.especificaciones.forEach((fila, i) => {
     const n = i + 2; // la fila 1 es el encabezado
@@ -243,6 +321,8 @@ export const leerPlanilla = (p: PlanillaDeMedio): { formatos: FormatoPlaneado[];
       const formato = String(f['Formato']).trim();
       const nombre = String(f['Ubicación']).trim();
       const numeroAlerta = Number(texto(f['Alerta #'])) || null;
+      const canal = texto(f['Canal']) ?? p.canal ?? Platform.META_ADS;
+      const aviso = (s: string) => avisos.push(`Fila ${numeroDeFila.get(f)} (${nombre}): ${s}`);
       const alerta = numeroAlerta ? alertas.get(numeroAlerta) : undefined;
       return {
         plataforma: String(f['Plataforma'] ?? '').trim(),
@@ -266,8 +346,8 @@ export const leerPlanilla = (p: PlanillaDeMedio): { formatos: FormatoPlaneado[];
             const l = largo(f[c.columna]);
             return l ? [{ clave: c.clave, nombre: c.nombre, zona: ZonaDeCampo.PLATAFORMA, ...l }] : [];
           }),
-          ...textosEnColumna(f['Textos']),
-          ...textosEnColumna(f['En la pieza'], ZonaDeCampo.PIEZA),
+          ...textosEnColumna(f['Textos'], canal, aviso),
+          ...textosEnColumna(f['En la pieza'], canal, aviso, ZonaDeCampo.PIEZA),
         ],
       };
     });
@@ -293,9 +373,10 @@ export const leerPlanilla = (p: PlanillaDeMedio): { formatos: FormatoPlaneado[];
       pesoMaximo: masComun(filas.map(f => texto(f['Peso máximo'])).filter(Boolean)) as string | null,
       guia: { lienzo, zonaSegura: zonas.length ? { superior: max('superior'), inferior: max('inferior'), lados: max('lados') } : null },
       ubicaciones,
+      ...(texto(filas.find(f => texto(f['Canal']))?.['Canal']) ? { canal: texto(filas.find(f => texto(f['Canal']))?.['Canal'])! } : {}),
     };
   });
-  return { formatos, errores };
+  return { formatos, errores, avisos };
 };
 
 // --------------------------------------------------------------------------------------------- planificar
@@ -368,6 +449,7 @@ const planificarCon = async (db: Db, workspaceId: string, p: PlanillaDeMedio, le
     leidas: { imagen: ubicaciones.filter(t => t === 'IMAGEN').length, video: ubicaciones.filter(t => t === 'VIDEO').length },
     alertas: (p.alertas ?? []).map(a => ({ numero: Number(a.numero), ubicacion: `${a.formato} · ${a.ubicacion}`, inconsistencia: a.inconsistencia, accion: a.accion })),
     errores: leida.errores,
+    avisos: leida.avisos,
   };
   for (const f of leida.formatos) {
     const formato = medio
@@ -401,7 +483,7 @@ export const planificarCarga = async (workspaceId: string, p: PlanillaDeMedio) =
 export const aplicarCarga = async (workspaceId: string, p: PlanillaDeMedio, autorId: string | null): Promise<PlanDeCarga> =>
   prisma.$transaction(async tx => {
     const { plan, leida } = await planificarCon(tx, workspaceId, p);
-    const canalDe = (f: FormatoPlaneado) => (f.ubicaciones.some(u => u.campos.length) ? (p.canal ?? Platform.META_ADS) : null);
+    const canalDe = (f: FormatoPlaneado) => (f.ubicaciones.some(u => u.campos.length) ? (f.canal ?? p.canal ?? Platform.META_ADS) : null);
     const medio = await tx.medio.upsert({
       where: { workspaceId_nombre: { workspaceId, nombre: p.medio } },
       create: { workspaceId, nombre: p.medio, clase: p.clase ?? ClaseDeMedio.PAGOS },

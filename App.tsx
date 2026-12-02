@@ -191,6 +191,8 @@ const App: React.FC = () => {
   const plataforma = Boolean(currentUser?.plataformaPorProcesos);
   const quien = { administra: isAdmin, superAdmin, porProcesos: plataforma };
   const [campanaId, setCampanaId] = React.useState<string | null>(() => leerRuta(window.location.pathname).campanaId);
+  // MV2: Copy en «Por grupos» o «De a uno». Pedidos lo abre ya por grupos («Aprobar por grupos»).
+  const [copyPorGrupos, setCopyPorGrupos] = React.useState(false);
   /** Sube con cada «+ Nueva campaña» del encabezado: Marca › Campañas abre el brief vacío (2026-11-24). */
   const [nuevaCampana, setNuevaCampana] = React.useState(0);
   /** La sección del ADN a la que se llega desde un texto generado (de dónde sale, 2026-11-25). */
@@ -1105,8 +1107,11 @@ const App: React.FC = () => {
           }}
           onRefreshSaved={refrescarCopy}
           addNotification={addNotification}
-          onIrA={setActiveTab}
+          // Sin «Generar» en la plataforma por procesos (2026-11-30): el copy se escribe en Pedidos.
+          onIrA={id => setActiveTab(plataforma && id === 'generator' ? 'pedidos' : id)}
           campanaDelEncabezado={plataforma ? campanaId : undefined}
+          porGrupos={copyPorGrupos}
+          onPorGrupos={setCopyPorGrupos}
           crearPiezas={props => <CrearPiezasModal {...props} />}
         />
       )}
@@ -1129,7 +1134,8 @@ const App: React.FC = () => {
           clients={clients}
           dnaProfiles={dnaProfiles}
           initialClientId={activeClientId}
-          onRestore={(log) => {
+          // «Restaurar en el editor» abre Generar, que con la plataforma por procesos no existe (2026-11-30).
+          onRestore={plataforma ? undefined : (log) => {
             if (log.spineJson) setSpine(log.spineJson);
             const restoredVars = Array.isArray(log.outputJson)
               ? log.outputJson
@@ -1189,8 +1195,9 @@ const App: React.FC = () => {
           puedeGenerar={escribe(activeClient.id)}
           onAviso={(m, tipo) => addNotification(m, tipo)}
           onIrAlAdn={clave => irAlAdn(activeClient.id, clave)}
-          onVerCopy={campana => {
+          onVerCopy={(campana, porGrupos) => {
             setCampanaId(campana);
+            setCopyPorGrupos(!!porGrupos);
             setActiveTab('saved');
           }}
         />
@@ -1298,7 +1305,8 @@ const App: React.FC = () => {
       }}
       onIrACopy={clientId => {
         setActiveClientId(clientId);
-        setActiveTab('generator');
+        // La sábana aprobada se escribe en Pedidos; sin la plataforma, en Generar, como siempre.
+        setActiveTab(plataforma ? 'pedidos' : 'generator');
       }}
       onIrAImplementacion={clientId => {
         setActiveClientId(clientId);

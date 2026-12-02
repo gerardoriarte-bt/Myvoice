@@ -11,13 +11,18 @@
  * HTML5, rich media, intersticiales, native, video, YouTube y CTV. Los banners, solo los estándar. Lo que no: las
  * filas «Asset», «Feed», «Tag» y «Audio» sin medidas ni textos (son funciones, no piezas), los logos (son de la
  * marca, no se producen por campaña), AMPHTML, las medidas de Polonia y las poco usadas, las reservas (masthead,
- * 60 s), lo dinámico y lo autogenerado. Búsqueda ya está en la biblioteca («Anuncio de búsqueda»). Las reglas están
+ * 60 s), lo dinámico y lo autogenerado. Búsqueda con extensiones entra desde el 2026-11-30 (Gerardo: «sí deben ir»):
+ * «Anuncio de búsqueda» con una ubicación por extensión que lleva texto, escrita por el canal Google Ads; sus
+ * imágenes, como ubicaciones de «Imagen 1:1» e «Imagen 1,91:1». Fuera: lo que es una función sin texto (llamada,
+ * ubicación, mensaje, app, calificación), lo autogenerado (búsqueda dinámica, AI Max y AI Mode) y el logo. Las reglas están
  * en docs/ecosistema/cdm/biblioteca/google.md. Nada de esto está validado: el equipo lo valida en la Biblioteca.
  */
 const fs = require('fs');
 
 const csv = fs.readFileSync(process.argv[2], 'utf8');
 const MEDIO = process.argv[3] === 'dv360' ? 'dv360' : 'google';
+/** La fecha de la versión (AAAA-MM-DD): con la fuente, es lo que dice si una pieza cambió. */
+const FECHA = process.argv[4] || '2026-11-25';
 
 /** CSV con comillas: lo justo para esta planilla. */
 const filas = [];
@@ -51,9 +56,35 @@ const proporciones = r => r.split(',').map(s => s.trim()).filter(Boolean);
 const enNombre = r => r.replace('1.91:1', '1,91:1');
 const medida = m => m.replace(/\s*x\s*/, '×');
 
+/**
+ * Búsqueda (2026-11-30): una sola pieza de texto, «Anuncio de búsqueda», con una ubicación por extensión. Planning
+ * elige en la línea cuáles lleva y My Voice escribe solo esas (`textosDelPedido`). Los textos se nombran aquí y no se
+ * leen de la planilla: el precio y el formulario también dicen «Descripción», y chocarían con la del anuncio. Los
+ * largos son los de la planilla; cuántos, lo recomendado por Google.
+ */
+const BUSQUEDA = {
+  'Responsive search ad': ['Búsqueda · anuncio responsivo', 'Título de búsqueda (3-15): 30 · Descripción de búsqueda (2-4): 90 · Ruta (0-2): 15'],
+  'Business name': ['Búsqueda · nombre del negocio', 'Negocio: 25'],
+  Sitelink: ['Búsqueda · enlaces de sitio', 'Texto del enlace (2-4): 25 · Descripción del enlace (4-8): 35'],
+  Callout: ['Búsqueda · textos destacados', 'Texto destacado (2-4): 25'],
+  'Structured snippet': ['Búsqueda · fragmentos estructurados', 'Valor del fragmento (3-10): 25'],
+  'Price asset': ['Búsqueda · precios', 'Encabezado del precio (3-8): 25 · Descripción del precio (3-8): 25'],
+  'Promotion asset': ['Búsqueda · promoción', 'Artículo de la promoción: 20'],
+  'Lead form asset': ['Búsqueda · formulario de clientes potenciales', 'Título del formulario: 30 · Descripción del formulario: 30'],
+  'Text disclaimer': ['Búsqueda · aviso legal', 'Aviso legal: 90'],
+};
+
 /** Qué pieza y qué ubicación es cada fila; `null` = no entra. */
 const reglas = (f, r) => {
   const { Canal: canal, Formato: formato } = f;
+  if (canal === 'Search') {
+    const b = BUSQUEDA[formato];
+    if (b) return { pieza: 'Anuncio de búsqueda', tipo: 'Texto', ubicacion: b[0], textos: b[1], canal: 'Google Ads' };
+    if (formato === 'Image asset') return { pieza: `Imagen ${enNombre(r)}`, tipo: 'Imagen', ubicacion: 'Búsqueda · recurso de imagen' };
+    if (formato === 'Lead form background image')
+      return { pieza: 'Imagen 1,91:1', tipo: 'Imagen', ubicacion: 'Búsqueda · fondo del formulario', ratio: '1.91:1' };
+    return null;
+  }
   if (canal === 'PMax') {
     if (formato === 'Asset group sin feed: texto') return { pieza: 'Texto PMax', tipo: 'Texto', ubicacion: 'Performance Max · todos los canales' };
     if (formato === 'Imagen asset group') return { pieza: `Imagen ${enNombre(r)}`, tipo: 'Imagen', ubicacion: 'Performance Max' };
@@ -149,10 +180,18 @@ for (const f of datos.filter(f => f.Plataforma === PLATAFORMA)) {
       'Tipo de archivo': f.Archivo,
       'Peso máximo': f['Peso máx.'],
       Duración: f['Duración'],
-      Textos: f['Textos (caracteres)'],
+      Textos: regla.textos ?? f['Textos (caracteres)'],
       'Otras indicaciones': f.Comentario || '',
+      ...(regla.canal ? { Canal: regla.canal } : {}),
     });
   }
+}
+
+// En búsqueda, el anuncio responsivo primero: es lo que siempre va, y las extensiones lo acompañan.
+{
+  const i = especificaciones.findIndex(e => e['Ubicación'] === 'Búsqueda · anuncio responsivo');
+  const primera = especificaciones.findIndex(e => e.Pieza === 'Anuncio de búsqueda');
+  if (i > primera) especificaciones.splice(primera, 0, ...especificaciones.splice(i, 1));
 }
 
 // Una pieza sin ningún texto de plataforma (banners, intersticiales, algunos videos) lleva sus textos en el arte:
@@ -171,7 +210,7 @@ process.stdout.write(
       clase: 'PAGOS',
       canal: 'Google Recursos',
       fuente: 'CDM - validacion_formatos_medios.xlsx (Formatos)',
-      fecha: '2026-11-25',
+      fecha: FECHA,
       especificaciones,
       zonasSeguras: [],
       alertas: [],

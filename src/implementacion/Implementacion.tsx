@@ -214,7 +214,9 @@ export default function Implementacion({ marcaId, campanaId, onAviso }: Props) {
                       {a.linea?.desde && <span className="text-[12px] text-[#6E6E73]">Sale el {dia(a.linea.desde)}</span>}
                       {a.estado === 'POR_APROBAR' ? (
                         a.novedad ? (
-                          <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11.5px] font-semibold text-amber-800">El cliente pidió cambios</span>
+                          <span className="rounded-full bg-amber-50 px-2.5 py-0.5 text-[11.5px] font-semibold text-amber-800">
+                            {a.cambio ? 'Cambió: aprobar otra vez' : 'El cliente pidió cambios'}
+                          </span>
                         ) : a.listo ? (
                           <span className="rounded-full bg-violet-50 px-2.5 py-0.5 text-[11.5px] font-semibold text-violet-700">
                             Listo para aprobar{a.faltas.length ? ' · falta la UTM' : ''}
@@ -261,10 +263,13 @@ export function Detalle({
   a,
   onCambio,
   onAviso,
+  alMontar,
 }: {
   a: AnuncioParaMontar;
   onCambio: (a: AnuncioParaMontar) => void;
   onAviso: (mensaje: string, tipo: 'success' | 'error' | 'info' | 'warning') => void;
+  /** «Marcar montado y seguir» (Mi cola): después de montarlo, quien abre el detalle pasa al siguiente. */
+  alMontar?: (a: AnuncioParaMontar) => void;
 }) {
   const [modo, setModo] = React.useState<'ver' | 'montar' | 'devolver' | 'destino'>('ver');
   const [plataforma, setPlataforma] = React.useState(PLATAFORMA[a.platform] ?? '');
@@ -276,12 +281,14 @@ export function Detalle({
   const [utm, setUtm] = React.useState(a.utm ?? '');
   const [ocupado, setOcupado] = React.useState(false);
 
-  const hacer = async (accion: () => Promise<AnuncioParaMontar>, aviso: string) => {
+  const hacer = async (accion: () => Promise<AnuncioParaMontar>, aviso: string, despues?: (a: AnuncioParaMontar) => void) => {
     setOcupado(true);
     try {
-      onCambio(await accion());
+      const nuevo = await accion();
+      onCambio(nuevo);
       setModo('ver');
       onAviso(aviso, 'success');
+      despues?.(nuevo);
     } catch (err) {
       onAviso(err instanceof Error ? err.message : 'No se pudo guardar', 'error');
     } finally {
@@ -419,6 +426,7 @@ export function Detalle({
         {a.montado && (
           <p className="text-[12px] text-[#0E7490]">
             {a.accion === 'publicar' ? 'Publicado' : 'Montado'} en {a.montado.plataforma} · ID {a.montado.idEnPlataforma} · {dia(a.montado.en)}
+            {a.cambio && ' · cuando se apruebe otra vez, actualiza ese mismo anuncio'}
           </p>
         )}
 
@@ -435,6 +443,7 @@ export function Detalle({
                 className="rounded-lg bg-[#0E7490] px-3 py-2 text-[13px] font-semibold text-white hover:bg-cyan-800 disabled:opacity-40"
               >
                 {a.accion === 'publicar' ? 'Marcar publicado' : 'Marcar montado'}
+                {alMontar ? ' y seguir' : ''}
               </button>
             )}
             {a.estado !== 'POR_APROBAR' && a.estado !== 'CON_EL_CLIENTE' && (
@@ -468,10 +477,16 @@ export function Detalle({
               <button
                 type="button"
                 disabled={ocupado || !plataforma.trim() || !idEnPlataforma.trim()}
-                onClick={() => void hacer(() => implementacionApi.montar(a.id, { plataforma, idEnPlataforma, montadoEn: fecha }), a.accion === 'publicar' ? 'Publicación registrada' : 'Anuncio montado')}
+                onClick={() =>
+                  void hacer(
+                    () => implementacionApi.montar(a.id, { plataforma, idEnPlataforma, montadoEn: fecha }),
+                    a.accion === 'publicar' ? 'Publicación registrada' : 'Anuncio montado',
+                    alMontar
+                  )
+                }
                 className="rounded-lg bg-[#0E7490] px-3 py-1.5 text-[12px] font-semibold text-white disabled:opacity-40"
               >
-                Guardar
+                {alMontar ? 'Guardar y seguir' : 'Guardar'}
               </button>
               <button type="button" onClick={() => setModo('ver')} className="text-[12px] text-[#6E6E73]">
                 Cancelar
@@ -659,7 +674,7 @@ function SiguientePaso({ a, ocupado, onAutorizar }: { a: AnuncioParaMontar; ocup
     );
     tono = 'border-cyan-200 bg-cyan-50 text-cyan-900';
   } else if (a.estado === 'CON_NOVEDAD') {
-    texto = <>Devuelto con novedad: lo corrige {nombresDe(c?.aprueban ?? [])} y vuelve a «por montar».</>;
+    texto = <>Devuelto con novedad: lo corrige {nombresDe(c?.aprueban ?? [])}. Si cambia algo, vuelve a aprobación; si no, a «por montar».</>;
     tono = 'border-amber-200 bg-amber-50 text-amber-900';
   } else {
     texto = (

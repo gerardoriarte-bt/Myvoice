@@ -7,6 +7,7 @@ import { SavedVariation, Project, Client, Platform, EtapaCopy, ETAPAS_COPY, Work
 import { PlatformIcon } from './ui/platformIcons';
 import AprobacionDeCampana from './AprobacionDeCampana';
 import { libraryApi, reviewApi } from '../services/api';
+import AprobarPorGrupos from '../src/myvoice/AprobarPorGrupos';
 
 /**
  * El copy de la marca y en qué paso va (docs/plan-aprobacion-por-campana.md).
@@ -41,6 +42,9 @@ interface SavedManagerProps {
    * el de siempre.
    */
   campanaDelEncabezado?: string | null;
+  /** MV2 (plataforma por procesos): «Por grupos» o «De a uno» en una campaña con sábana. Lo guarda App, porque Pedidos abre Copy ya por grupos. */
+  porGrupos?: boolean;
+  onPorGrupos?: (porGrupos: boolean) => void;
   /**
    * El alta de piezas es de Producción, que viene después: Copy no la importa (`npm run fronteras`). La
    * plataforma la pone en este espacio, igual que Marcas recibe lo de My Voice.
@@ -83,6 +87,8 @@ const SavedManager: React.FC<SavedManagerProps> = ({
   addNotification,
   onIrA,
   campanaDelEncabezado,
+  porGrupos,
+  onPorGrupos,
   crearPiezas,
 }) => {
   const marca = clients.find(c => c.id === clientId);
@@ -602,6 +608,52 @@ const SavedManager: React.FC<SavedManagerProps> = ({
     );
   };
 
+  // MV2: el selector «Por grupos · De a uno» aparece con una campaña elegida en el encabezado de la plataforma.
+  const agrupable = conEncabezado && !!campanaElegida && !!onPorGrupos;
+  const selectorDeVista = agrupable && (
+    <div className="flex rounded-lg bg-gray-100 p-0.5">
+      {[
+        { id: true, nombre: 'Por grupos' },
+        { id: false, nombre: 'De a uno' },
+      ].map(o => (
+        <button
+          key={o.nombre}
+          type="button"
+          onClick={() => onPorGrupos!(o.id)}
+          className={`rounded-md px-3 py-1 text-[12px] font-semibold ${!!porGrupos === o.id ? 'bg-white text-[#1D1D1F] shadow-sm' : 'text-gray-500 hover:text-gray-800'}`}
+        >
+          {o.nombre}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (agrupable && porGrupos)
+    return (
+      <div className="space-y-5 animate-in fade-in duration-300">
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-gray-200 bg-white px-5 py-4 shadow-sm">
+          <BookmarkCheck className="h-4 w-4 text-gray-500" strokeWidth={2} />
+          <h2 className="text-[15px] font-semibold text-[#1D1D1F]">
+            Copy por aprobar <span className="font-normal text-gray-400">· {campanaElegida!.name}</span>
+          </h2>
+          <div className="flex-1" />
+          {selectorDeVista}
+        </div>
+        <AprobarPorGrupos
+          campanaId={campanaElegida!.id}
+          onAviso={(m, tipo) => {
+            addNotification(m, tipo);
+            // Lo aprobado cambia el carril de «De a uno».
+            void onRefreshSaved();
+          }}
+          onDeAUno={soloPorAprobar => {
+            if (soloPorAprobar) setEtapaFiltro('POR_APROBAR');
+            onPorGrupos!(false);
+          }}
+        />
+      </div>
+    );
+
   return (
     <div className="space-y-5 animate-in fade-in duration-300">
       {/*
@@ -615,6 +667,7 @@ const SavedManager: React.FC<SavedManagerProps> = ({
             {SCREENS.saved.name} <span className="font-normal text-gray-400">· {marca.name}</span>
           </h2>
           <div className="flex-1" />
+          {selectorDeVista}
           {!conEncabezado && (
             <select
               value={campanaFiltro}
@@ -771,7 +824,7 @@ const SavedManager: React.FC<SavedManagerProps> = ({
                         {marca.name} todavía no tiene copy guardado.{' '}
                         {isAdmin && (
                           <button onClick={() => onIrA('generator')} className="font-medium text-gray-900 underline">
-                            Ir a {screenName('generator')}
+                            Ir a {conEncabezado ? screenName('pedidos') : screenName('generator')}
                           </button>
                         )}
                       </>
@@ -1183,7 +1236,7 @@ function CampanaYCliente({
             ) : conElCliente > 0 ? (
               <p>Todo el copy de esta campaña ya está con el cliente. Cuando responda, lo aprobado pasa a «Aprobado».</p>
             ) : (
-              <p>No hay copy para mandarle todavía. Cuando se escriba (en Pedidos o en Generar suelto), aparece aquí.</p>
+              <p>No hay copy para mandarle todavía. Cuando se escriba en Pedidos, aparece aquí.</p>
             )}
             {!puedeMandar && (porMandar.length > 0 || aprobadoPorEquipo.length > 0) && (
               <p className="text-[11.5px] text-gray-400">El enlace lo crea {campana.responsable?.name ?? 'el responsable'} o quien administra.</p>

@@ -129,7 +129,10 @@ field, a concept, a tone). Those become brief fields the team fills, with an opt
 hero CTA and angles: that is the debt v2 pays.
 
 **Who may generate** (2026-11-23): OWNER/ADMIN or the `COPY` team function for the brand — `buildGenerationContext`
-calls `exigirPaso(tenant, 'COPY', clientId)`, strict (no observe mode), because generating spends credit.
+calls `exigirPaso(tenant, 'COPY', clientId)`, strict (no observe mode), because generating spends credit. **Every copy answers a request**
+(decision 36, 2026-11-30): with `plataformaPorProcesos` on there is no «Generar suelto» — `exigirPedido` makes
+`generate`/`generate-stream`/`regenerate-channel` require `params.lineaDePlanningId` (an approved sábana line of the brief's
+campaign, same channel), and the `generator` screen is `soloSinProcesos`. The old frame keeps Generar.
 
 `generateCopyWithOpenAI` and `streamGenerateCopyWithOpenAI` are two wrappers over the same
 `runGeneration`; the streaming one emits SSE `StreamEvent`s and is what the UI uses. A channel
@@ -153,9 +156,15 @@ Google's 24 and DV360's 27 (2026-11-25, `docs/ecosistema/cdm/biblioteca/google.m
 `scripts/cdm-desde-validacion.cjs`: the sheet carries an explicit `Pieza`, an `En la pieza` column (in-art texts, an assumption) and a `Textos` column with counts
 («Título (3-15): 30» → `repeticiones`), and its `canal` is `Google Recursos` — one **mixed** channel (`ChannelSpec.mixto`:
 the format decides whether there is a design piece) whose slots a request narrows in length *and* count
-(`textosDelPedido.porPieza`; `soloSiSePide` slots only appear when requested). Nothing in that sheet was validated: the team
+(`textosDelPedido.porPieza`; `soloSiSePide` slots only appear when requested). Search with extensions (2026-11-30): «Anuncio de búsqueda» (channel `Google Ads`, set per row with the sheet's `Canal`
+column) has one placement per extension, and the extensions are `soloSiSePide` slots of `googleAds.ts`, so a line asks
+only for the ones Planning picked. Nothing in that sheet was validated: the team
 validates each placement in the Biblioteca (`Ubicacion.revision` VALIDADA | CON_OBSERVACION with a note, `PUT /cdm/biblioteca/ubicaciones/:id/revision`,
-Planning or admin); a new version inherits the review of every placement that did not change.
+Planning or admin); a new version inherits the review of every placement that did not change. **Placements are chosen explicitly**
+(2026-12-02): a sábana line whose format has several placements cannot be sent (`enviarPlanning` 409) until it picks them; each
+placement shows its lengths and the request says which one sets each max (`quienFijaElLargo`, the shortest wins). Old sent or approved
+lines with an empty list still mean «all». A text in zona PLATAFORMA (`copyOut`) is the **caption** — what goes in the post, not in the
+art — and every screen groups it under `ZONA_PLATAFORMA` (`constants.ts`), keeping each platform's own name for it.
 
 **A generation is one medium and a number of pieces** (`docs/plan-piezas-por-medio.md`, since
 2026-11-05): «5 carruseles de 6 slides». The director makes one angle per piece; `runGeneration`
@@ -256,7 +265,13 @@ managed in Equipo, not per campaign (`AprobadorDeCampana` is unused). Ask `serve
 feeds the always-visible «Por aprobar · N» header button. **F4 copy requests** (`GET /copywriting/pedidos`,
 `server/src/plataforma/pedidosDeCopy.ts`): each line of an approved CDM sábana is a request; its state (por escribir →
 en aprobación → listo) is computed on read from `SavedVariation.lineaDePlanningId`, never stored. Only people with the `APROBACION` team function can be
-chosen as responsable or added approver (`elegiblesPara`; anyone, while nobody in the workspace has it).
+chosen as responsable or added approver (`elegiblesPara`; anyone, while nobody in the workspace has it). **MV2 · approve by groups**
+(2026-11-30, `plataforma/gruposDeCopy.ts` + `myvoice/aprobarPorGrupos.ts`, `GET/POST /campanas/:id/grupos-de-copy`): a
+sábana's pending copy grouped by stage and format — Copy's «Por grupos» view with a campaign chosen, in three blocks (something to
+look at · ready · approved) — with a 3-piece sample of clean pieces chosen to differ; «Aprobar el grupo» sends only
+the group key and the server approves, through `decidirAprobacion`, every piece with **no marks** — the no-AI checks are
+recomputed with the engine's validators and the request's lengths, and the critic's flags are the ones saved with the
+text (`SavedVariation.marcasDelRevisor`, cleared on edit).
 `isApproved` is **not** in the `PUT /saved/:id` allow-list: internal approval goes through
 `POST /saved/aprobacion` and only the campaign's responsable may decide; client approval comes only
 from `submitReview`, which now ignores ids outside its own session and **un-approves** rejected copy. Since
@@ -290,7 +305,11 @@ the portal only still renders old piece sessions (`services/revisionDePiezas.ts`
 (`implementacion/anuncios.ts`): in a `CLIENTE` campaign `enlaceParaElCliente` puts everything ready (destination
 and date) in one `IMPLEMENTACION` session — art, texts by `zona`, destination and dates per ad, nothing internal —
 and the client's answer moves each ad to `POR_MONTAR` or back to `POR_APROBAR` with the comment as `novedad`; in an
-`INTERNA` campaign whoever approves it (`apruebaLaCampana`) calls `autorizar`.
+`INTERNA` campaign whoever approves it (`apruebaLaCampana`) calls `autorizar`. **A change after approval sends it back**
+(2026-11-30): authorizing, sending to the client and mounting store `Anuncio.huella` (a hash per part: texts, piece
+version, destination+UTM, dates); `armar` compares it on every read and moves a changed ad to `POR_APROBAR` (event
+`CAMBIO`, notice `ANUNCIO_CAMBIO` to whoever mounts and approves), keeping platform and ID. It is detected on read on
+purpose — no hook in My Voice, Producción or CDM to forget — and Control's read (`detectar: false`) never writes.
 
 **Pieces follow the same owner rule as copy** (`services/permisosPieza.ts`, see
 `docs/plan-produccion-con-responsable.md`). That file is the single place that decides who may act
@@ -342,7 +361,8 @@ all). Destination/UTM live on the sábana line (Planning pastes them, no new ver
 `Anuncio`. Step ⑤ shows on brands with
 the `IMPLEMENTACION` module. **«Mi cola»** (`miCola`, `GET /implementacion/mi-cola`, 2026-11-25) is the step's first screen:
 what the viewer must mount, publish, authorize or fix across every brand with the module, by launch date, opened with
-the same `Detalle` as Anuncios. **The report (T5)** is `plataforma/reporteImplementacion.ts` (`GET /campanas/:id/reporte-implementacion`):
+the same `Detalle` as Anuncios; since 2026-12-02 every row says who the next step depends on (`depende`: you, Planning, the approvers,
+the client — falling back to the admins, like «Ahora»), what waits on others is listed apart, and «Marcar montado y seguir» opens the next. **The report (T5)** is `plataforma/reporteImplementacion.ts` (`GET /campanas/:id/reporte-implementacion`):
 it asks each module for its part (`sabanaParaReporte`, `aprobacionesDeCopyDeCampana`, `decisionesDePiezasDeCampana`,
 `anunciosParaReporte`) and returns planned vs mounted per sábana line, its deviations, and one approval history merged
 on read (no migration); the front delivers it as Excel or a printable page. Internal copy approvals are logged in

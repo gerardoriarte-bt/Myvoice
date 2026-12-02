@@ -362,8 +362,10 @@ dónde se está (marca, campaña, paso) se contradecía entre pantallas. Gerardo
       solo avisa cuando hay destino.
     - **Estados del anuncio:** por aprobar → (con el cliente) → por montar → montado, o con novedad. Reabrir o
       devolver no salta la aprobación.
-    - **Pendiente:** si el copy o el arte cambian después de aprobados para implementar, todavía no vuelven solos a
-      «por aprobar» (va con «un cambio después de montado», F5).
+    - **Un cambio después de aprobado lo devuelve** (2026-11-30, antes pendiente): si el texto, la pieza, el destino,
+      la UTM o las fechas cambian después de autorizar, mandar al cliente o montar, el anuncio vuelve solo a «por
+      aprobar» con lo que cambió como novedad. Lo montado conserva plataforma e ID y se avisa a quien monta y a quienes
+      aprueban. Se detecta al leer comparando la huella de lo aprobado (`Anuncio.huella`), no con un gancho por módulo.
 
 ## 2026-11-24 · El super admin mide la eficiencia del flujo
 
@@ -415,6 +417,18 @@ dónde se está (marca, campaña, paso) se contradecía entre pantallas. Gerardo
       - cada alerta dice su sección («Tono distinto · Voz y personalidad →») y lleva a ella en Marca › ADN;
       - «¿No suena a la marca?»: el equipo dice qué está mal y la IA propone esa sección corregida, con lo que cambió y
         por qué. Queda para aprobar; el texto se guarda además como ejemplo de lo que no se quiere.
+
+## 2026-11-30 · Sin «Generar suelto»
+
+36. **Todo copy responde a un pedido** (Gerardo, 2026-11-30: «el generar sueltos debe salir, si no ponemos dos flujos
+    que dan lugar a confusión o pereza»). Reemplaza «Generar suelto queda para lo que no viene de CDM» (F4, 2026-11-20).
+    - Con la plataforma por procesos, Copywriting tiene Pedidos, Copy y Con el cliente; «Generar» no existe y su ruta
+      lleva a la entrada del paso. Los avisos de una sábana aprobada y el correo abren Pedidos.
+    - El servidor lo exige: en un workspace con la plataforma encendida, generar o regenerar un canal pide la línea de
+      la sábana (`lineaDePlanningId`), de la campaña del brief, aprobada y del mismo canal. Rehacer un texto de una
+      pieza ya escrita («Escribir otra versión») sigue sin pedirla.
+    - Una campaña chica también pasa por CDM (decisión 15): una sábana de una línea es el pedido.
+    - El marco de hoy (plataforma apagada, Buentipo) sigue con «Generar» hasta que se encienda ahí.
 
 ## Antes (2026-10-27), siguen vigentes con los nombres nuevos
 

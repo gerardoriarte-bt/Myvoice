@@ -21,18 +21,23 @@ import * as procesoController from '../plataforma/procesoController.js';
 import * as anunciosController from '../implementacion/anunciosController.js';
 import { pedidos as pedidosDeCopy } from '../plataforma/pedidosDeCopy.js';
 import { reporteDeImplementacion } from '../plataforma/reporteImplementacion.js';
+import { aprobarGrupo, gruposDeCopy } from '../plataforma/gruposDeCopy.js';
 import { eficiencia } from '../plataforma/eficiencia.js';
 import { uso } from '../plataforma/uso.js';
 import { registrarLineasDePedido } from '../myvoice/pedidosDeCopy.js';
 import { lineaParaPedido } from '../cdm/planning/planningService.js';
 import { registrarDirectosAImplementacion } from '../services/aprobacion.js';
 import { directosAImplementacion } from '../implementacion/anuncios.js';
+import { registrarTextosDelCanal } from '../cdm/biblioteca/cargarPlanilla.js';
+import { textosDelCanal } from '../channels/registry.js';
 
 // My Voice valida el pedido al guardar copy preguntándole a CDM por la línea, sin importarlo: la plataforma los
 // conecta aquí, al arrancar (deuda de lectura directa pagada el 2026-11-23).
 registrarLineasDePedido(lineaParaPedido);
 // Copy dice qué va directo a Implementación (sin arte) con la regla de Implementación, sin importarla (2026-11-24).
 registrarDirectosAImplementacion(directosAImplementacion);
+// La planilla de CDM ubica el «Caption» en el texto de plataforma del canal que lo escribe, sin importar My Voice (2026-12-02).
+registrarTextosDelCanal(textosDelCanal);
 
 const router = Router();
 const pdfUpload = multer({
@@ -186,6 +191,9 @@ router.put('/implementacion/anuncios/:id/destino', ...inWorkspace, anunciosContr
 router.post('/implementacion/autorizar', ...inWorkspace, anunciosController.autorizar);
 router.get('/implementacion/mi-cola', ...inWorkspace, anunciosController.miCola);
 router.get('/campanas/:id/reporte-implementacion', ...inWorkspace, reporteDeImplementacion);
+// MV2 · Aprobar por grupos (2026-11-30): el copy de la sábana por etapa y formato.
+router.get('/campanas/:id/grupos-de-copy', ...inWorkspace, gruposDeCopy);
+router.post('/campanas/:id/grupos-de-copy/aprobar', ...inWorkspace, aprobarGrupo);
 router.post('/implementacion/enlace', ...inWorkspace, anunciosController.enlace);
 router.post('/projects', ...inWorkspace, savedController.createProject);
 router.get('/projects/de-brief/:dnaProfileId', ...inWorkspace, savedController.getCampanaDeBrief);

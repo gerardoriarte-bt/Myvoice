@@ -21,3 +21,13 @@ export const BRAND_COLORS = {
   light: '#f8fafc',
   dark: '#0f172a'
 };
+
+/**
+ * Dónde va cada texto de una pieza, con las mismas palabras en la biblioteca, el pedido, la sábana y los portales
+ * (2026-12-02). Los nombres no se unifican —cada plataforma dice el caption a su manera: primera línea, cuerpo y
+ * hashtags en Instagram; caption en Reel y TikTok; descripción en YouTube—, pero todos dejan claro que el caption
+ * va en la plataforma, no en el arte. Un texto `copyOut` (zona PLATAFORMA en CDM) va bajo ZONA_PLATAFORMA.
+ */
+export const ZONA_PIEZA = 'En el arte';
+export const ZONA_PLATAFORMA = 'Caption · va en la publicación, no en el arte';
+export const ZONA_INDICACION = 'Para Diseño · no se publica';

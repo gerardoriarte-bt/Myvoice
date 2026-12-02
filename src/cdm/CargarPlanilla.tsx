@@ -232,6 +232,20 @@ export default function CargarPlanilla({ onVolver, onCargado }: { onVolver: () =
             </section>
           )}
 
+          {(plan.avisos?.length ?? 0) > 0 && (
+            <section className="rounded-[12px] border border-amber-100 bg-amber-50 p-4">
+              <h3 className="inline-flex items-center gap-1.5 text-[13px] font-bold text-amber-800">
+                <AlertTriangle className="h-3.5 w-3.5" /> Textos que no se cargan
+              </h3>
+              <p className="mt-0.5 text-[11.5px] text-amber-800/80">La fila sí se carga, sin estos textos. Corrígelos en la planilla y vuelve a cargarla.</p>
+              <ul className="mt-1.5 space-y-0.5 text-[12px] text-amber-900">
+                {plan.avisos!.map(a => (
+                  <li key={a}>{a}</li>
+                ))}
+              </ul>
+            </section>
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-[rgba(0,0,0,0.08)] bg-white p-4">
             <p className="text-[12.5px] text-[#3A3A3C]">
               {cambia === 0

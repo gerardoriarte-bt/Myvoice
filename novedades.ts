@@ -48,6 +48,73 @@ export interface Novedad {
 
 export const NOVEDADES: Novedad[] = [
   {
+    id: 'ubicaciones-explicitas-y-pedido-claro',
+    fecha: '2026-12-02',
+    titulo: 'La sábana dice de dónde sale cada largo, y el pedido muestra qué se va a escribir',
+    cambios: [
+      'En la sábana, cada ubicación muestra sus largos y el pedido dice qué ubicación fija cada uno. Una línea con varias ubicaciones no se envía hasta que eliges en cuáles sale.',
+      'Quien aprueba la sábana la ve agrupada por etapa, igual que el cliente, con quién la envió y cuándo.',
+      'Al escribir un pedido, primero ves lo ya decidido, los largos y el ADN; el copy se escribe cuando lo confirmas.',
+      'El caption va aparte de los textos del arte, con el nombre que le da cada plataforma: es lo que va en la publicación.',
+    ],
+  },
+  {
+    id: 'mi-cola-de-quien-depende',
+    fecha: '2026-12-02',
+    titulo: 'Mi cola dice de quién depende cada anuncio',
+    cambios: [
+      'Cada anuncio dice quién tiene el siguiente paso: tú, Planning, quien aprueba o el cliente, con nombre.',
+      'Lo que espera a otros aparece aparte, en «Esperando a otros».',
+      '«Marcar montado y seguir» abre el siguiente anuncio que te toca.',
+    ],
+  },
+  {
+    id: 'portal-con-la-marca',
+    fecha: '2026-12-02',
+    titulo: 'El cliente ve su marca en los enlaces de aprobación',
+    cambios: ['Los enlaces de copy, sábana e implementación llevan el logo de la marca y dicen quién los envía.'],
+  },
+  {
+    id: 'aprobar-por-grupos',
+    fecha: '2026-11-30',
+    titulo: 'Aprueba el copy de una sábana grande por grupos',
+    cambios: [
+      'En Copy, con una campaña elegida, «Por grupos» junta el copy por aprobar de su sábana por etapa y formato, con el avance de cada etapa. «Aprobar por grupos» en Pedidos te lleva ahí.',
+      'Cada grupo muestra tres piezas elegidas para que se vean distintas; si están bien, apruebas el grupo entero.',
+      'Primero van los grupos con algo que mirar, después los listos para aprobar y, plegados, los aprobados. Lo que tiene alertas (largo, prohibiciones, tratamiento, ADN o revisor) nunca se aprueba así: se revisa de a uno.',
+    ],
+  },
+  {
+    id: 'busqueda-con-extensiones',
+    fecha: '2026-11-30',
+    titulo: 'Búsqueda de Google con sus extensiones',
+    cambios: [
+      'El anuncio de búsqueda en la biblioteca trae sus extensiones como ubicaciones: enlaces de sitio, textos destacados, fragmentos estructurados, precios, promoción, formulario, aviso legal y nombre del negocio.',
+      'Al planear, elige en la línea cuáles lleva: My Voice escribe el anuncio (15 títulos, 4 descripciones y 2 rutas) y solo esas extensiones.',
+      'Las imágenes de búsqueda se producen con las de Performance Max (1:1 y 1,91:1).',
+    ],
+  },
+  {
+    id: 'sin-generar-suelto',
+    fecha: '2026-11-30',
+    titulo: 'Todo el copy se escribe desde Pedidos',
+    cambios: [
+      'En Copywriting ya no está «Generar suelto»: el copy se escribe dentro de cada pedido, que llega con la sábana aprobada en CDM.',
+      'Una campaña chica también: una sábana de una línea es su pedido.',
+      'El aviso de una sábana aprobada te lleva a Pedidos.',
+    ],
+  },
+  {
+    id: 'cambio-devuelve-el-anuncio',
+    fecha: '2026-11-30',
+    titulo: 'Si algo cambia después de aprobado, el anuncio vuelve a aprobación',
+    cambios: [
+      'Si el texto, la pieza, el destino, la UTM o las fechas de un anuncio cambian después de aprobado para implementar (o de montado), vuelve solo a «Por aprobar» y dice qué cambió.',
+      'Si ya estaba montado, conserva la plataforma y el ID: cuando se apruebe otra vez, quien monta actualiza ese mismo anuncio. Le llega un aviso, y otro a quienes aprueban la campaña.',
+      'En una campaña que aprueba el cliente, lo que volvió va en un enlace nuevo; el abierto sigue sirviendo para lo demás.',
+    ],
+  },
+  {
     id: 'google-en-la-biblioteca',
     fecha: '2026-11-25',
     titulo: 'Google y DV360 en la biblioteca de CDM',

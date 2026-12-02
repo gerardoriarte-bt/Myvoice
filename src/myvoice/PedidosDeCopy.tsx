@@ -2,6 +2,7 @@ import React from 'react';
 import { copywritingApi } from '../../services/api';
 import type { ClaveAdn, CampanaConPedidos, Client, ContentDNAProfile, EstadoPedido, EtapaDeFunnel, PedidoDeCopy } from '../../types';
 import EscribirPedido from './EscribirPedido';
+import { ZONA_PLATAFORMA } from '../../constants';
 
 /**
  * Copywriting › Pedidos (F4, 2026-11-20): el copy que pidió CDM, ordenado por estado y por campaña. Cada línea de
@@ -23,8 +24,27 @@ const PESTANAS: { estado: EstadoPedido; nombre: string }[] = [
   { estado: 'LISTO', nombre: 'Listos' },
 ];
 const dia = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('es-CO', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : null);
-const textos = (p: PedidoDeCopy) =>
-  p.textos.map(t => `${t.repeticiones > 1 ? `${t.repeticiones} ` : ''}${t.nombre.toLowerCase()}${t.maximo ? ` ${t.maximo}` : ''}`).join(' · ');
+const unTexto = (t: PedidoDeCopy['textos'][number]) =>
+  `${t.repeticiones > 1 ? `${t.repeticiones} ` : ''}${t.nombre.toLowerCase()}${t.maximo ? ` ${t.maximo}` : ''}`;
+/**
+ * Los textos del pedido con su largo. Los que van en la plataforma (el caption, con el nombre que le da cada una)
+ * van aparte y con su rótulo, para que nadie los ponga en el arte (2026-12-02).
+ */
+const textos = (p: PedidoDeCopy) => {
+  const enArte = p.textos.filter(t => t.zona !== 'copyOut').map(unTexto).join(' · ');
+  const caption = p.textos.filter(t => t.zona === 'copyOut').map(unTexto).join(' · ');
+  return (
+    <>
+      {enArte}
+      {enArte && caption ? <span className="text-[#C7C7CC]"> │ </span> : null}
+      {caption ? (
+        <>
+          <span className="font-semibold text-[#6E6E73]">{ZONA_PLATAFORMA}:</span> {caption}
+        </>
+      ) : null}
+    </>
+  );
+};
 
 interface Props {
   marcaId: string;
@@ -32,7 +52,8 @@ interface Props {
   briefs: ContentDNAProfile[];
   /** Generar gasta crédito: quien administra o quien tiene la función Copy para la marca (2026-11-23). */
   puedeGenerar: boolean;
-  onVerCopy: (campanaId: string) => void;
+  /** Con `porGrupos`, Copy abre en la vista «Por grupos» (MV2). */
+  onVerCopy: (campanaId: string, porGrupos?: boolean) => void;
   onAviso: (mensaje: string, tipo: 'success' | 'error' | 'info' | 'warning') => void;
   onIrAlAdn?: (clave: ClaveAdn) => void;
 }
@@ -108,6 +129,15 @@ export default function PedidosDeCopy({ marcaId, marcas, briefs, puedeGenerar, o
                     {c.aprueban.length > 0 && ` · aprueba ${c.aprueban.map(a => a.name).join(' o ')}`}
                   </p>
                 </div>
+                {c.lineas.some(l => l.estado === 'EN_APROBACION') && (
+                  <button
+                    type="button"
+                    onClick={() => onVerCopy(c.campana.id, true)}
+                    className="rounded-lg border border-[rgba(0,0,0,0.12)] bg-white px-3 py-1.5 text-[12px] font-semibold text-[#1D1D1F] hover:bg-[#F5F5F7]"
+                  >
+                    Aprobar por grupos
+                  </button>
+                )}
                 <div className="flex items-center gap-2">
                   <div className="h-1.5 w-28 overflow-hidden rounded-full bg-[#F0F0F2]">
                     <div className="h-full rounded-full bg-[#047857]" style={{ width: `${total ? (listas / total) * 100 : 0}%` }} />
@@ -132,7 +162,7 @@ export default function PedidosDeCopy({ marcaId, marcas, briefs, puedeGenerar, o
                           <div className="min-w-0 flex-1">
                             <span className="font-semibold text-[#1D1D1F]">{l.formato}</span>
                             <span className="text-[#6E6E73]"> · {l.piezas} {l.piezas === 1 ? 'pieza' : 'piezas'}</span>
-                            <p className="truncate text-[11.5px] text-[#86868B]">{textos(l)}</p>
+                            <p className="text-[11.5px] text-[#86868B]">{textos(l)}</p>
                           </div>
                           <span className="text-[12px] tabular-nums text-[#6E6E73]">
                             {l.estado === 'POR_ESCRIBIR'

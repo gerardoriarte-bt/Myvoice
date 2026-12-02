@@ -14,6 +14,7 @@ import { AuthRequest, handleTenantError } from '../middleware/auth.js';
 import { assertClientInWorkspace } from '../lib/tenancy.js';
 import { pedidosDeCopy } from '../cdm/planning/planningService.js';
 import { avanceDeLineas } from '../myvoice/pedidosDeCopy.js';
+import { zonaDe } from '../channels/registry.js';
 
 const estadoDe = (piezas: number, escritas: number, aprobadas: number) =>
   aprobadas >= piezas ? 'LISTO' : escritas >= piezas ? 'EN_APROBACION' : 'POR_ESCRIBIR';
@@ -30,7 +31,9 @@ export const pedidos = async (req: AuthRequest, res: Response) => {
         ...c,
         lineas: c.lineas.map(l => {
           const a = avance.get(l.id) ?? { escritas: 0, aprobadas: 0 };
-          return { ...l, ...a, estado: estadoDe(l.piezas, a.escritas, a.aprobadas) };
+          // Dónde va cada texto, según el canal que lo escribe: el caption (copyOut) va en la plataforma, no en el arte.
+          const textos = l.textos.map(t => ({ ...t, zona: l.canal ? zonaDe(l.canal, t.clave) : null }));
+          return { ...l, textos, ...a, estado: estadoDe(l.piezas, a.escritas, a.aprobadas) };
         }),
       }))
     );

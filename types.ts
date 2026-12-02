@@ -538,6 +538,9 @@ export interface ReviewSession {
   /** La marca de la sesión. Una sesión es de una sola, así que se afirma. */
   marca?: string | null;
   clientId?: string | null;
+  /** Portal (D1-A, «manda la marca»): el logo de la marca, si tiene, y el workspace que envía la revisión. */
+  marcaLogo?: string | null;
+  enviadoPor?: string | null;
   _count?: { items: number };
   items?: ReviewSessionItem[];
   /** Solo en la ronda 2: el portal recibe piezas en vez de items. */
@@ -898,6 +901,8 @@ export interface PlanDeCarga {
   leidas: { imagen: number; video: number };
   alertas: { numero: number; ubicacion: string; inconsistencia: string; accion: string }[];
   errores: string[];
+  /** Textos que no se cargaron (un «Caption» sin texto único en su canal, un nombre desconocido); la fila sí. */
+  avisos?: string[];
 }
 
 /** F3 · Las etapas del funnel de un planning (decisión 19). */
@@ -941,10 +946,20 @@ export interface PlanningDetalle {
     piezas: number;
     desde: string | null;
     hasta: string | null;
-    textos: { clave: string; nombre: string; maximo: number | null; repeticiones: number }[];
-    /** P4b: las ubicaciones de la pieza y las que eligió la línea (vacío = todas). */
-    ubicaciones: { id: string; plataforma: string; nombre: string; porConfirmar: boolean; alertaTexto: string | null }[];
+    /** `fijaElLargo`: la ubicación elegida cuyo máximo manda, cuando las elegidas piden largos distintos. */
+    textos: { clave: string; nombre: string; maximo: number | null; repeticiones: number; fijaElLargo?: string | null; zona?: 'pieza' | 'copyOut' }[];
+    /** P4b: las ubicaciones de la pieza, con su largo por texto, y las que eligió la línea. */
+    ubicaciones: {
+      id: string;
+      plataforma: string;
+      nombre: string;
+      porConfirmar: boolean;
+      alertaTexto: string | null;
+      largos?: { clave: string; nombre: string; maximo: number | null }[];
+    }[];
     ubicacionIds: string[];
+    /** Selección explícita: la pieza tiene varias ubicaciones y la línea no eligió ninguna (no se puede enviar). */
+    faltanUbicaciones?: boolean;
     porConfirmar: boolean;
     /** F5 (P6): adónde lleva el anuncio y su UTM; los pega Planning. */
     destino: string | null;
@@ -1010,10 +1025,64 @@ export interface PedidoDeCopy {
   etapa: EtapaDeFunnel;
   piezas: number;
   desde: string | null;
-  textos: { clave: string; nombre: string; maximo: number | null; repeticiones: number }[];
+  /** Hasta cuándo sale la línea (o la sábana). Puede faltar en una respuesta vieja. */
+  hasta?: string | null;
+  /** Las ubicaciones que eligió la línea; con todas, las del formato. */
+  ubicaciones?: string[];
+  /** `fijaElLargo`: la ubicación cuyo máximo manda, cuando las elegidas piden largos distintos. */
+  textos: {
+    clave: string;
+    nombre: string;
+    maximo: number | null;
+    repeticiones: number;
+    fijaElLargo?: string | null;
+    /** Dónde va, según el canal (2026-12-02): `copyOut` es el caption, que va en la plataforma y no en el arte. */
+    zona?: 'pieza' | 'copyOut' | 'indicacion' | null;
+  }[];
   escritas: number;
   aprobadas: number;
   estado: EstadoPedido;
+}
+
+/** MV2 · Aprobar por grupos (2026-11-30): una pieza por aprobar con sus textos y sus marcas. */
+export interface PiezaDelGrupo {
+  conjuntoId: string;
+  lineaId: string;
+  piezaIndex: number | null;
+  marcada: boolean;
+  textos: (Pick<CopyVariation, 'budget' | 'budgetOk' | 'prohibitionsHit' | 'tuteoHits' | 'oficioHits' | 'adnHits'> & {
+    id: string;
+    slot: string | null;
+    slotLabel: string | null;
+    content: string;
+    charCount: number;
+    editorFlags: string[];
+  })[];
+}
+
+export interface GruposDeCopy {
+  campana: {
+    id: string;
+    nombre: string;
+    modoAprobacion: 'INTERNA' | 'CLIENTE';
+    aprueban: { id: string; nombre: string }[];
+    puedoAprobar: boolean;
+  };
+  etapas: { etapa: EtapaDeFunnel; pedidas: number; escritas: number; aprobadas: number }[];
+  grupos: {
+    clave: string;
+    etapa: EtapaDeFunnel;
+    medio: string;
+    formato: string;
+    lineas: number;
+    /** En piezas, como la sábana: lo que pidió, lo aprobado y lo que espera aprobación. */
+    pedidas: number;
+    aprobadas: number;
+    porAprobar: number;
+    limpias: PiezaDelGrupo[];
+    muestra: PiezaDelGrupo[];
+    marcadas: PiezaDelGrupo[];
+  }[];
 }
 
 export interface CampanaConPedidos {
@@ -1062,6 +1131,8 @@ export interface AnuncioParaMontar {
   estado: EstadoAnuncio;
   montado: { plataforma: string | null; idEnPlataforma: string | null; en: string } | null;
   novedad: string | null;
+  /** Volvió a «por aprobar» porque el texto, la pieza, el destino o las fechas cambiaron después de aprobado (2026-11-30). */
+  cambio: boolean;
   aprobaciones: { copy: { por: string; en: string | null; via: string | null }[]; pieza: { por: string; en: string; via: string } | null };
   destinoEnLaLinea: boolean;
   /** Marcado a propósito: no lleva URL (2026-11-24). Sin destino ni esta marca, no se puede aprobar. */
@@ -1256,8 +1327,18 @@ export interface UsoDeControl {
   porWorkspace: { id: string; nombre: string; conAcceso: number; activos: number; acciones: number }[];
 }
 
-/** «Mi cola» (F5, 2026-11-25): un anuncio que le toca a quien mira, con su marca y qué hay que hacer. */
+/**
+ * «Mi cola» (F5, 2026-11-25): un anuncio que le toca a quien mira, con su marca y qué hay que hacer. Desde el
+ * 2026-12-02 también lo que espera a otro (`tarea` nula), y siempre de quién depende el siguiente paso.
+ */
 export interface AnuncioEnCola extends AnuncioParaMontar {
   marca: string;
-  tarea: 'montar' | 'publicar' | 'autorizar' | 'corregir';
+  tarea: 'montar' | 'publicar' | 'autorizar' | 'corregir' | null;
+  depende: {
+    texto: string;
+    /** Planning, Aprobación, Trafficker, Community, Responsable, Administración o Cliente. */
+    rol: string;
+    quienes: { id: string; nombre: string }[];
+    tuyo: boolean;
+  };
 }

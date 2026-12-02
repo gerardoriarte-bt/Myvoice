@@ -96,7 +96,7 @@ export const PASOS: PasoDef[] = [
     tema: 'Copy',
     color: '#6D28D9',
     grupos: [
-      { titulo: 'Trabajo', pantallas: ['pedidos', 'generator', 'saved', 'collaboration'] },
+      { titulo: 'Trabajo', pantallas: ['pedidos', 'saved', 'collaboration'] },
       { titulo: 'Seguimiento', pantallas: ['history', 'analytics'] },
     ],
     trabajo: 'COPY',

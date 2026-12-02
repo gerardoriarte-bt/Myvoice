@@ -198,6 +198,32 @@ export const deleteReviewSession = async (req: AuthRequest, res: Response) => {
   }
 };
 
+/**
+ * Quién firma el portal (D1-A, «manda la marca»; docs/plan-a2-whitelabel.md, 2026-12-02): el logo de la marca de
+ * la sesión y el nombre del workspace que la envía. Es lo único que se agrega a esta respuesta sin autenticación:
+ * nada más de la marca ni del workspace. La marca se busca dentro del workspace de la sesión.
+ */
+const identidadDelPortal = async (s: {
+  workspaceId: string;
+  items: { savedVariation?: { clientId: string } | null; piezaId: string | null; planningId: string | null; anuncioId: string | null }[];
+}) => {
+  const i = s.items[0];
+  const clientId =
+    i?.savedVariation?.clientId ??
+    (i?.anuncioId
+      ? (await prisma.anuncio.findUnique({ where: { id: i.anuncioId }, select: { clientId: true } }))?.clientId
+      : i?.planningId
+        ? (await prisma.planning.findUnique({ where: { id: i.planningId }, select: { clientId: true } }))?.clientId
+        : i?.piezaId
+          ? (await prisma.pieza.findUnique({ where: { id: i.piezaId }, select: { clientId: true } }))?.clientId
+          : null);
+  const [marca, workspace] = await Promise.all([
+    clientId ? prisma.client.findFirst({ where: { id: clientId, workspaceId: s.workspaceId }, select: { logoUrl: true } }) : null,
+    prisma.workspace.findUnique({ where: { id: s.workspaceId }, select: { name: true } }),
+  ]);
+  return { marcaLogo: marca?.logoUrl ?? null, enviadoPor: workspace?.name ?? null };
+};
+
 export const getReviewByToken = async (req: Request, res: Response) => {
   const { token } = req.params;
   try {
@@ -242,6 +268,7 @@ export const getReviewByToken = async (req: Request, res: Response) => {
       await prisma.reviewSession.update({ where: { id: session.id }, data: { status: 'IN_REVIEW' } });
       session.status = 'IN_REVIEW';
     }
+    const identidad = await identidadDelPortal(session);
 
     // La ronda 2 devuelve la pieza con su previa firmada y el copy que el
     // cliente ya aprobó. Nada más: ni el enlace de entrega, ni los hallazgos,
@@ -250,7 +277,7 @@ export const getReviewByToken = async (req: Request, res: Response) => {
       const ids = session.items.map(i => i.piezaId).filter((id): id is string => !!id);
       const { items: _descartados, ...cabecera } = session;
       const piezas = await piezasRevision.presentarPiezas(ids);
-      return res.json({ ...cabecera, marca: piezas[0]?.marca ?? null, piezas });
+      return res.json({ ...cabecera, ...identidad, marca: piezas[0]?.marca ?? null, piezas });
     }
 
     // La aprobación final antes de implementar (F5, 2026-11-24): arte, copy, caption, destino y fechas por anuncio.
@@ -258,7 +285,7 @@ export const getReviewByToken = async (req: Request, res: Response) => {
       const ids = session.items.map(i => i.anuncioId).filter((id): id is string => !!id);
       const { items: _descartados, ...cabecera } = session;
       const implementacion = await anunciosImpl.presentarParaElCliente(session, ids);
-      return res.json({ ...cabecera, marca: implementacion.marca, implementacion });
+      return res.json({ ...cabecera, ...identidad, marca: implementacion.marca, implementacion });
     }
 
     // La ronda de la sábana (F3b): la campaña, la marca, las fechas y las líneas. Nada interno.
@@ -267,7 +294,7 @@ export const getReviewByToken = async (req: Request, res: Response) => {
       if (!planningId) return res.status(404).json({ error: 'Sesión de revisión no encontrada' });
       const { items: _descartados, ...cabecera } = session;
       const sabana = await planningCdm.presentarParaElCliente(planningId);
-      return res.json({ ...cabecera, marca: sabana.marca, sabana });
+      return res.json({ ...cabecera, ...identidad, marca: sabana.marca, sabana });
     }
 
     /**
@@ -290,6 +317,7 @@ export const getReviewByToken = async (req: Request, res: Response) => {
     for (const i of session.items) if (i.savedVariation?.project) campanas.set(i.savedVariation.project.name, i.savedVariation.project.dnaProfile?.goal ?? null);
     res.json({
       ...session,
+      ...identidad,
       items,
       marca: session.items[0]?.savedVariation?.client?.name ?? null,
       campanas: [...campanas.entries()].map(([nombre, objetivo]) => ({ nombre, objetivo })),

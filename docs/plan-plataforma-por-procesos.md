@@ -340,8 +340,8 @@ las tablas de CDM van en `cdm.prisma`.
 - **«Escribir» genera dentro de la tarjeta del pedido** (`src/myvoice/EscribirPedido.tsx`). Usa la voz del brief
   de la campaña y las reglas del pedido: canal, etapa, piezas que faltan y slides del carrusel. Se revisa y se
   guarda ahí mismo; lo guardado queda ligado a la línea, y el servidor rechaza un pedido de otra campaña o de
-  otro canal. Gerardo, 2026-11-20: mandar el pedido a Generar suelto confundía. **Generar suelto queda para lo
-  que no viene de CDM y deberá cambiar**, porque formatos y etapas los decide CDM. Los dos arman los parámetros
+  otro canal. Gerardo, 2026-11-20: mandar el pedido a Generar suelto confundía. **Generar suelto salió el
+  2026-11-30** (decisión 36): con la plataforma, todo copy sale de un pedido. Los dos arman los parámetros
   con la misma función (`src/myvoice/parametrosDelBrief.ts`).
 - **Meta Ads en el motor** (2026-11-23). Hasta entonces sus 6 piezas maestras no se podían escribir.
   - Canal `Meta Ads` con texto principal, título y descripción.
@@ -410,7 +410,8 @@ las tablas de CDM van en `cdm.prisma`.
 - **Falta:**
   - T5, el reporte de lo planeado contra lo montado, con el historial de aprobaciones (fase B);
   - «Mi cola» de todas las marcas;
-  - que un cambio después de montado devuelva el anuncio a «por montar» solo.
+  - ~~que un cambio después de montado devuelva el anuncio~~: hecho el 2026-11-30, y vuelve a «por aprobar», no a «por
+    montar» (decisión 32: nada se monta sin aprobar lo que se monta).
 
 El detalle está en `docs/plan-implementacion.md` (PR #65, nivel 2). Lo que cambia
 con lo diseñado hoy:
@@ -418,8 +419,9 @@ con lo diseñado hoy:
 - La función `TRAFFICKER` entra en F1, con las otras, y el paso ⑤ del encabezado sale de F0.
 - Destino y UTM se guardan en `LineaDePlanning` (P6 y P6b, entrada propia en el menú de CDM) y se editan **sin versión nueva** de la sábana; el
   puente sin CDM (fase A de #65) los guarda en `Anuncio`.
-- Un cambio de copy, pieza, destino o UTM después de montado devuelve el anuncio a «por montar» y avisa
-  al trafficker: se dispara desde los mismos servicios que hoy resetean la aprobación al editar.
+- Un cambio de copy, pieza, destino o UTM después de montado devuelve el anuncio y avisa al trafficker. **Hecho el
+  2026-11-30 distinto a lo planeado:** vuelve a «por aprobar» (decisión 32) y no se dispara desde cada servicio que
+  edita, sino al leer, comparando `Anuncio.huella` (lo aprobado) con lo de ahora en `implementacion/anuncios.ts`.
 - **Al mergear #65**: sus decisiones 18 a 22 chocan con las de #72 y la 23 de este plan; se renumeran a
   24 a 28.
 
@@ -432,8 +434,9 @@ con lo diseñado hoy:
 
 ## Diseñado después del plan (2026-11-17)
 
-- **MV2 · Aprobar por grupos** (F4): el copy de una sábana grande se agrupa por etapa y formato y se aprueba
-  por grupo, leyendo una muestra. **Aprobar un grupo nunca aprueba un texto con marcas** (validadores, ADN o
+- **MV2 · Aprobar por grupos** (F4; **construido el 2026-11-30**, alineado con el `.pen` el 2026-12-02: `plataforma/gruposDeCopy.ts` +
+  `myvoice/aprobarPorGrupos.ts`, la vista «Por grupos» de Copy con una campaña elegida; Pedidos abre ahí): el copy de una sábana grande se
+  agrupa por etapa y formato y se aprueba por grupo, leyendo una muestra. **Aprobar un grupo nunca aprueba un texto con marcas** (validadores, ADN o
   revisor): esos quedan para revisar de a uno. Es `POST /saved/aprobacion` con los ids del grupo menos los
   marcados, calculado en el servidor; la muestra elige textos distintos entre sí, no los primeros.
 - **P7 · Cómo va cada línea** (F3 + F4): la sábana aprobada como tablero de la campaña. Cada columna la

@@ -94,7 +94,7 @@ const pedidoValido = async (tenant: TenantContext, lineaId: string, campanaId: s
 
 export const saveVariation = async (req: AuthRequest, res: Response) => {
   // `slotLabel` NO se lee del body: la etiqueta la resuelve el servidor contra el registry.
-  const { clientId, projectId, dnaProfileId, platform, type, content, charCount, tags, slot, variationIndex, conjuntoId, piezaIndex, lineaDePlanningId } =
+  const { clientId, projectId, dnaProfileId, platform, type, content, charCount, tags, slot, variationIndex, conjuntoId, piezaIndex, lineaDePlanningId, editorFlags } =
     req.body;
   try {
     const tenant = req.tenant!;
@@ -136,6 +136,10 @@ export const saveVariation = async (req: AuthRequest, res: Response) => {
         conjuntoId: conjunto,
         piezaIndex: pieza,
         lineaDePlanningId: linea,
+        // MV2: las marcas del revisor, para que aprobar por grupos no apruebe lo marcado. Códigos cortos, acotados.
+        marcasDelRevisor: Array.isArray(editorFlags)
+          ? editorFlags.filter((f: unknown): f is string => typeof f === 'string' && /^[a-z-]{1,40}$/.test(f)).slice(0, 12)
+          : [],
       },
       include: { project: { include: { responsable: { select: { id: true, name: true, email: true } } } } },
     });
@@ -175,6 +179,8 @@ export const updateVariation = async (req: AuthRequest, res: Response) => {
     const cambiaTexto = typeof updates.content === 'string' && updates.content !== current.content;
     const cambiaCampana = 'projectId' in updates && (updates.projectId || null) !== current.projectId;
     if (current.isApproved && (cambiaTexto || cambiaCampana)) Object.assign(updates, SIN_APROBACION);
+    // Las marcas del revisor eran del texto anterior (MV2).
+    if (cambiaTexto) updates.marcasDelRevisor = [];
 
     // Save current content as a version before updating
     if (updates.content && updates.content !== current.content) {
