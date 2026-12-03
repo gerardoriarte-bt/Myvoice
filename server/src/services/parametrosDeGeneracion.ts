@@ -1,6 +1,7 @@
 import { prisma } from '../lib/prisma.js';
 import { resolverAdn } from '../comun/adn/resolverAdn.js';
 import { AudienciaGuardada, elementosDe } from '../comun/adn/secciones.js';
+import { arquetipo } from '../contrato/arquetipos.js';
 
 /**
  * Lo que recibe el motor para una generación: el ADN de la marca, el brief y
@@ -37,7 +38,7 @@ export const parametrosDeGeneracion = async (
     select: { adnVersion: true },
   });
   const adn = await resolverAdn(client.id, { version: campana?.adnVersion ?? null });
-  const { voz, propuestaDeValor, reglasDeEstilo, keywords, prohibiciones, productos, audiencias, asiSuena, frasesIntocables } =
+  const { voz, propuestaDeValor, reglasDeEstilo, keywords, prohibiciones, productos, audiencias, asiSuena, frasesIntocables, arquetipos } =
     adn.secciones;
   // El tratamiento es de la marca; una submarca sin el suyo toma el de su madre confirmada.
   const conMadre = await prisma.client.findUnique({
@@ -92,6 +93,11 @@ export const parametrosDeGeneracion = async (
     productos: productos.texto,
     frasesIntocables: elementosDe(frasesIntocables.texto, '\n'),
     reglasDeEstilo: reglasDeEstilo.contenido.reglas ?? {},
+    // Los arquetipos que eligió la marca, con su peso; ganan sobre el que adivina la huella de voz.
+    arquetipos: (arquetipos.contenido.arquetipos ?? []).flatMap(a => {
+      const def = arquetipo(a.clave);
+      return def ? [{ nombre: def.nombre, comoSuena: def.comoSuena, peso: a.peso }] : [];
+    }),
     campaignConcept: dnaProfile.campaignConcept || '',
     brandFingerprint: client.brandFingerprint || null,
     feedbackExamples: combinedExamples,

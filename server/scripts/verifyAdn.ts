@@ -247,6 +247,35 @@ async function main() {
         params.feedbackExamples[0]?.content === 'a',
       JSON.stringify({ p: params.productos, f: params.frasesIntocables, r: params.reglasDeEstilo, e: params.feedbackExamples[0] })
     );
+
+    // 14. Arquetipos (2026-12-03): hasta 3 con su peso, opcionales y sin mover el porcentaje.
+    comprobar('sin arquetipos, el motor no recibe ninguno', params.arquetipos.length === 0);
+    const antes = completitudAdn(await resolverAdn(sola.id)).porcentaje;
+    await guardarSeccion(
+      sola.id,
+      'arquetipos',
+      { contenido: { texto: '', reparto: 'porcentaje', arquetipos: [{ clave: 'bufon', peso: 15 }, { clave: 'cuidador', peso: 60 }, { clave: 'hombreComun', peso: 25 }] } as never },
+      yo
+    );
+    const conArq = completitudAdn(await resolverAdn(sola.id));
+    comprobar(
+      'elegirlos completa la sección sin cambiar el porcentaje',
+      conArq.secciones.find(s => s.clave === 'arquetipos')?.estado === 'COMPLETA' && conArq.porcentaje === antes,
+      `${antes} → ${conArq.porcentaje}`
+    );
+    const { params: conPeso } = await parametrosDeGeneracion(perfil, await prisma.client.findUniqueOrThrow({ where: { id: sola.id } }));
+    comprobar(
+      'el motor los recibe de mayor a menor peso',
+      conPeso.arquetipos.map((a: { nombre: string; peso: number }) => `${a.nombre} ${a.peso}`).join(', ') === 'Cuidador 60, Hombre común 25, Bufón 15',
+      JSON.stringify(conPeso.arquetipos)
+    );
+    const noSuma = await guardarSeccion(
+      sola.id,
+      'arquetipos',
+      { contenido: { texto: '', reparto: 'porcentaje', arquetipos: [{ clave: 'bufon', peso: 50 }, { clave: 'mago', peso: 30 }] } as never },
+      yo
+    ).then(() => 'guardó', (e: TenantError) => e.statusCode);
+    comprobar('si no suman 100 es 400', noSuma === 400, String(noSuma));
   } finally {
     await prisma.notificacion.deleteMany({ where: { workspaceId: workspace.id } });
     await prisma.contentDNAProfile.deleteMany({ where: { client: { workspaceId: workspace.id } } });

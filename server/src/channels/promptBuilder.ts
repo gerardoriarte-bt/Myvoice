@@ -138,6 +138,21 @@ Respondes SOLO en JSON válido. Sin texto fuera del JSON.
 };
 
 /**
+ * Los arquetipos que eligió la marca (ADN, 2026-12-03), con su peso. Sin ninguno no agrega nada: el prompt
+ * de una marca sin arquetipos queda igual byte por byte.
+ */
+const renderArquetipos = (brief: ChannelBrief): string => {
+  const lista = brief.brand.arquetipos ?? [];
+  if (!lista.length) return "";
+  const [principal, ...apoyo] = lista;
+  return `
+## ARQUETIPOS DE LA MARCA
+- Principal (${principal.peso} %): ${principal.nombre} — ${principal.comoSuena}.
+${apoyo.map(a => `- De apoyo (${a.peso} %): ${a.nombre} — ${a.comoSuena}.`).join("\n")}${apoyo.length ? "\n" : ""}REGLA: el principal marca el registro de cada texto; los de apoyo se notan en proporción a su peso, nunca por encima del principal. Mézclalos en un mismo texto: no escribas un texto por arquetipo ni nombres el arquetipo.
+`;
+};
+
+/**
  * Campaign-level block — identical across all channel calls in a single generation.
  * Rendered as the tail of the cacheable system message.
  */
@@ -165,7 +180,7 @@ ${brief.spine.angles.map(a => `  • ${a.name}: ${a.premise} (registro: ${a.regi
 - Voz: ${brief.brand.voice || "—"}
 - Guías de voz: ${brief.brand.brandVoiceGuidelines || "—"}
 ${renderProductosYReglas(brief)}
-${brief.brand.fingerprint ? renderFingerprintForPrompt(brief.brand.fingerprint) : ""}
+${renderArquetipos(brief)}${brief.brand.fingerprint ? renderFingerprintForPrompt(brief.brand.fingerprint, { sinArquetipo: Boolean(brief.brand.arquetipos?.length) }) : ""}
 
 ## CONTEXTO DE CAMPAÑA
 - Producto/Servicio: ${brief.campaign.product || "—"}

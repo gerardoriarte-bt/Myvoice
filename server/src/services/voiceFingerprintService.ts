@@ -149,11 +149,11 @@ export const computeBrandFingerprint = async (
   };
 };
 
-export const renderFingerprintForPrompt = (fp: BrandFingerprint): string => {
+/** `sinArquetipo`: la marca eligió los suyos en el ADN y esos ganan; el que adivina la huella no entra. */
+export const renderFingerprintForPrompt = (fp: BrandFingerprint, opciones: { sinArquetipo?: boolean } = {}): string => {
   if (!fp) return "";
   return `## VOICE FINGERPRINT (señales medibles de la marca)
-- Arquetipo: ${fp.archetype}${fp.archetypeRationale ? ` — ${fp.archetypeRationale}` : ""}
-- Persona gramatical: ${fp.personaGramatical}
+${opciones.sinArquetipo ? "" : `- Arquetipo: ${fp.archetype}${fp.archetypeRationale ? ` — ${fp.archetypeRationale}` : ""}\n`}- Persona gramatical: ${fp.personaGramatical}
 - Tono observado: ${fp.toneSummary}
 - Largo medio de oración: ${fp.avgSentenceLength} palabras (rango ${fp.sentenceLengthRange.join("-")})
 - Signos por 1000 chars — !: ${fp.punctuationDensity.exclamation} · ?: ${fp.punctuationDensity.question} · —: ${fp.punctuationDensity.dash} · …: ${fp.punctuationDensity.ellipsis}

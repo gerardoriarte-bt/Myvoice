@@ -55,6 +55,7 @@ export const buildBrief = (params: CopyParameters, spine: CampaignSpine): Channe
     productos: params.productos || "",
     adn: { frases: params.frasesIntocables ?? [], reglas: params.reglasDeEstilo ?? {} },
     fingerprint: params.brandFingerprint,
+    arquetipos: params.arquetipos ?? [],
   },
   campaign: {
     name: "",

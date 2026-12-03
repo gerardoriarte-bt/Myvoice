@@ -38,6 +38,8 @@ interface Props {
    * edición, de «Está bien» ni de propuestas. El servidor lo vuelve a decidir (`comun/permisos.ts`).
    */
   soloLectura?: boolean;
+  /** El arquetipo que adivina la huella de voz: en el editor de arquetipos es solo una sugerencia. */
+  arquetipoSugerido?: string | null;
   /** Llegar a una sección (desde un texto generado, 2026-11-25): se resalta y se lleva a la vista al cargar. */
   enfocar?: { clave: ClaveAdn; n: number } | null;
 }
@@ -83,7 +85,7 @@ const Anillo: React.FC<{ porcentaje: number; minimo: number; apta: boolean }> = 
   );
 };
 
-const AdnDeMarca: React.FC<Props> = ({ clientId, marca, madreDeclarada, submarcas, pideRevision, onAbrirMarca, onCambio, recarga, soloLectura, enfocar }) => {
+const AdnDeMarca: React.FC<Props> = ({ clientId, marca, madreDeclarada, submarcas, pideRevision, onAbrirMarca, onCambio, recarga, soloLectura, enfocar, arquetipoSugerido }) => {
   const [adn, setAdn] = React.useState<Adn | null>(null);
   const [error, setError] = React.useState<string | null>(null);
   const [edicion, setEdicion] = React.useState<Edicion | null>(null);
@@ -472,6 +474,7 @@ const AdnDeMarca: React.FC<Props> = ({ clientId, marca, madreDeclarada, submarca
           inicial={edicion.inicial}
           sumaA={madre && enEdicion.modos.length === 1 ? madre.name : null}
           corrigiendoPropuesta={edicion.propuesta}
+          arquetipoSugerido={arquetipoSugerido}
           onCerrar={() => setEdicion(null)}
           onGuardar={async contenido => {
             await hacer(enEdicion.clave, async () => {

@@ -1239,6 +1239,7 @@ const ClientManager: React.FC<ClientManagerProps> = ({
                             submarcas={client.conteos?.complementarias ?? 0}
                             pideRevision={Boolean(client.adnPorRevisar)}
                             recarga={adnRecarga}
+                            arquetipoSugerido={client.brandFingerprint?.archetype ?? null}
                             onAbrirMarca={id => enterHub(id, 'adn')}
                             onCambio={() => {
                               setAdnRecarga(n => n + 1);

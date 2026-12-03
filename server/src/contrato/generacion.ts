@@ -104,6 +104,8 @@ export interface CopyParameters {
   productos?: string;
   /** Frases que se escriben siempre igual. */
   frasesIntocables?: string[];
+  /** Lo llena el servidor desde el ADN: hasta 3 arquetipos, de mayor a menor peso (suman 100). */
+  arquetipos?: { nombre: string; comoSuena: string; peso: number }[];
   /** Reglas de estilo que se verifican sin IA. */
   reglasDeEstilo?: {
     emojis?: 'no' | 'pocos' | 'libre';

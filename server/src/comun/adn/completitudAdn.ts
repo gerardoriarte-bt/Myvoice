@@ -1,5 +1,5 @@
 import type { AdnResuelto } from './resolverAdn.js';
-import { ClaveAdn, DESCRIPTORES, DefinicionSeccion, GrupoAdn, SECCIONES_ADN } from './secciones.js';
+import { ClaveAdn, DESCRIPTORES, DefinicionSeccion, GrupoAdn, SECCIONES_ADN, seccion } from './secciones.js';
 
 /**
  * La completitud del ADN (ADN-4, ADN-5, docs/plan-adn-2.md): el único lugar que la calcula.
@@ -79,6 +79,8 @@ const evaluar = (def: DefinicionSeccion, adn: AdnResuelto): { estado: EstadoSecc
       if (!texto && !medibles) return { estado: 'VACIA', motivo: 'Vacía' };
       return medibles ? completa : { estado: 'DEBIL', motivo: 'Solo notas: ninguna regla que se verifique sola' };
     }
+    case 'arquetipos':
+      return s.contenido.arquetipos?.length ? completa : { estado: 'VACIA', motivo: 'Sin elegir' };
     default:
       return texto ? completa : { estado: 'VACIA', motivo: 'Vacía' };
   }
@@ -109,7 +111,7 @@ export const completitudAdn = (adn: AdnResuelto, pendientes: Set<string> = new S
   const hipotesis = new Map(estados);
   for (const c of faltan) hipotesis.set(c, 'COMPLETA');
   const resto = secciones
-    .filter(s => !s.critica && s.estado !== 'COMPLETA')
+    .filter(s => !s.critica && s.estado !== 'COMPLETA' && (seccion(s.clave)?.peso ?? 0) > 0)
     .sort((a, b) => VALOR[a.estado] - VALOR[b.estado]);
   for (const s of resto) {
     if (porcentajeDe(hipotesis) >= MINIMO_ADN) break;

@@ -48,6 +48,8 @@ export interface ChannelBrief {
     /** Frases que no se cambian y reglas de estilo medibles (comun/adn/estilo.ts). */
     adn: ReglasDeAdn;
     fingerprint?: any;
+    /** Los arquetipos de la marca con su peso (ADN, «Cómo suena»). Vacío: no entra nada al prompt. */
+    arquetipos?: { nombre: string; comoSuena: string; peso: number }[];
   };
   campaign: {
     name: string;

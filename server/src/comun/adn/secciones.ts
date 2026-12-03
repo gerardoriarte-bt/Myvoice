@@ -1,4 +1,12 @@
 import type { ModoSeccionAdn } from '@prisma/client';
+import {
+  ARQUETIPOS,
+  ArquetipoElegido,
+  MAX_ARQUETIPOS,
+  RepartoArquetipos,
+  arquetiposEnTexto,
+  pesosPorOrden,
+} from '../../contrato/arquetipos.js';
 
 /**
  * Las secciones del ADN de una marca y cómo hereda cada una de su madre (decisión 16,
@@ -9,7 +17,8 @@ import type { ModoSeccionAdn } from '@prisma/client';
  * grupo es la etapa del motor que lo usa.
  *
  * - **Qué decir** (director y redactor): propuesta de valor, productos y servicios, audiencias.
- * - **Cómo suena** (redactor y revisor): voz, tratamiento, así suena (textos aprobados que imita).
+ * - **Cómo suena** (redactor y revisor): voz, tratamiento, arquetipos (hasta 3, con su peso), así suena (textos
+ *   aprobados que imita).
  * - **Qué no se toca** (validadores): prohibiciones, frases que no se cambian, reglas de estilo, keywords.
  *
  * En una submarca, prohibiciones, frases y keywords siempre `SUMA`: agrega las suyas y no puede quitar
@@ -21,6 +30,7 @@ export type ClaveAdn =
   | 'audiencias'
   | 'voz'
   | 'tratamiento'
+  | 'arquetipos'
   | 'asiSuena'
   | 'prohibiciones'
   | 'frasesIntocables'
@@ -69,6 +79,8 @@ export const SECCIONES_ADN: DefinicionSeccion[] = [
   critica('audiencias', 'Audiencias', 'queDecir'),
   critica('voz', 'Voz y personalidad', 'comoSuena', { columna: 'voice' }),
   critica('tratamiento', 'Tratamiento', 'comoSuena', { columna: 'tratamiento' }),
+  // Opcional y con peso 0 (2026-12-03): no cambia el porcentaje de ninguna marca ni la deja bajo el mínimo.
+  comun('arquetipos', 'Arquetipos', 'comoSuena', { peso: 0 }),
   comun('asiSuena', 'Así suena', 'comoSuena'),
   critica('prohibiciones', 'Prohibiciones', 'queNoSeToca', { columna: 'brandProhibitions', modos: ['SUMA'], separador: ', ' }),
   comun('frasesIntocables', 'Frases que no se cambian', 'queNoSeToca', { modos: ['SUMA'], separador: '\n' }),
@@ -119,6 +131,9 @@ export interface ContenidoSeccion {
   ejemplos?: EjemploAsiSuena[];
   reglas?: ReglasMedibles;
   audiencias?: AudienciaGuardada[];
+  /** De arquetipos: hasta 3, en orden de peso, que suman 100. */
+  arquetipos?: ArquetipoElegido[];
+  reparto?: RepartoArquetipos;
 }
 
 export interface DescriptoresAudiencia {
@@ -204,6 +219,7 @@ export const contenidoValido = (def: DefinicionSeccion, crudo: unknown): Conteni
     if (t && !['TU', 'VOS', 'USTED'].includes(t)) throw new Error('El tratamiento tiene que ser TU, VOS o USTED');
     return { texto: t };
   }
+  if (def.clave === 'arquetipos') return arquetiposValidos(c.arquetipos, c.reparto);
   const contenido: ContenidoSeccion = { texto: texto(c.texto, def.nombre) };
   if (def.clave === 'asiSuena') {
     if (c.ejemplos != null && !Array.isArray(c.ejemplos)) throw new Error('Los ejemplos tienen que ser una lista');
@@ -230,6 +246,35 @@ export const contenidoValido = (def: DefinicionSeccion, crudo: unknown): Conteni
     contenido.reglas = reglas;
   }
   return contenido;
+};
+
+/**
+ * Los arquetipos elegidos: de 1 a 3 del catálogo, sin repetir. Por orden, el peso sale de la posición; por
+ * porcentaje, enteros de 1 a 100 que suman 100. Se guardan de mayor a menor peso y el texto los resume.
+ * Ninguno deja la sección vacía.
+ */
+export const arquetiposValidos = (crudoLista: unknown, crudoReparto: unknown): ContenidoSeccion => {
+  if (crudoLista == null) return { texto: '' };
+  if (!Array.isArray(crudoLista)) throw new Error('Los arquetipos tienen que ser una lista');
+  if (crudoLista.length > MAX_ARQUETIPOS) throw new Error(`Se eligen hasta ${MAX_ARQUETIPOS} arquetipos`);
+  if (!crudoLista.length) return { texto: '' };
+  const reparto: RepartoArquetipos = crudoReparto === 'porcentaje' ? 'porcentaje' : 'orden';
+  const porOrden = pesosPorOrden(crudoLista.length);
+  const lista: ArquetipoElegido[] = crudoLista.map((e, i) => {
+    const x = (e && typeof e === 'object' ? e : {}) as Record<string, unknown>;
+    const a = ARQUETIPOS.find(y => y.clave === x.clave);
+    if (!a) throw new Error('Ese arquetipo no está en el catálogo');
+    if (reparto === 'orden') return { clave: a.clave, peso: porOrden[i] };
+    const peso = Number(x.peso);
+    if (!Number.isInteger(peso) || peso < 1 || peso > 100) throw new Error(`El peso de ${a.nombre} tiene que ser un entero de 1 a 100`);
+    return { clave: a.clave, peso };
+  });
+  if (new Set(lista.map(a => a.clave)).size !== lista.length) throw new Error('Un arquetipo se elige una sola vez');
+  const total = lista.reduce((n, a) => n + a.peso, 0);
+  if (total !== 100) throw new Error(`Los porcentajes tienen que sumar 100 (suman ${total})`);
+  // Estable: a igual peso queda el orden en que se eligieron.
+  const ordenada = lista.map((a, i) => ({ a, i })).sort((x, y) => y.a.peso - x.a.peso || x.i - y.i).map(x => x.a);
+  return { texto: arquetiposEnTexto(ordenada), arquetipos: ordenada, reparto };
 };
 
 /** Valida los descriptores de una audiencia. Un descriptor vacío vale: la deja débil, no inválida. */
