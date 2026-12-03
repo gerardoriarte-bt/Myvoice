@@ -1,6 +1,7 @@
 import { FunnelStage } from "../types.js";
 import { ChannelBrief, ChannelSpec, SlotSpec } from "./types.js";
 import { renderFingerprintForPrompt } from "../services/voiceFingerprintService.js";
+import { arquetiposParaPrompt } from "../contrato/arquetipos.js";
 import { reglaDeTratamiento } from "../comun/adn/tratamiento.js";
 import { reglasDeAdnEnPalabras } from "../comun/adn/estilo.js";
 import { MANUAL_DE_OFICIO } from "../services/oficio.js";
@@ -137,20 +138,7 @@ Respondes SOLO en JSON válido. Sin texto fuera del JSON.
 `.trim();
 };
 
-/**
- * Los arquetipos que eligió la marca (ADN, 2026-12-03), con su peso. Sin ninguno no agrega nada: el prompt
- * de una marca sin arquetipos queda igual byte por byte.
- */
-const renderArquetipos = (brief: ChannelBrief): string => {
-  const lista = brief.brand.arquetipos ?? [];
-  if (!lista.length) return "";
-  const [principal, ...apoyo] = lista;
-  return `
-## ARQUETIPOS DE LA MARCA
-- Principal (${principal.peso} %): ${principal.nombre} — ${principal.comoSuena}.
-${apoyo.map(a => `- De apoyo (${a.peso} %): ${a.nombre} — ${a.comoSuena}.`).join("\n")}${apoyo.length ? "\n" : ""}REGLA: el principal marca el registro de cada texto; los de apoyo se notan en proporción a su peso, nunca por encima del principal. Mézclalos en un mismo texto: no escribas un texto por arquetipo ni nombres el arquetipo.
-`;
-};
+const renderArquetipos = (brief: ChannelBrief): string => arquetiposParaPrompt(brief.brand.arquetipos, 'redactor');
 
 /**
  * Campaign-level block — identical across all channel calls in a single generation.
@@ -197,7 +185,7 @@ Aplican a TODOS los canales. El detalle de slots y límites llega en el bloque d
 2. **Prohibiciones**: las palabras listadas y sus paráfrasis cercanas (zona semántica) están prohibidas.
 3. **Concepto creativo y assets**: literal en slots cortos según la regla declarada en el canal; expansión coherente en slots largos. Nombres de campaña, slogans y premios, sin tocar.
 4. **Manual de oficio**: asertivo, sin grasa, sin relleno, sin manifiestos, un solo campo semántico.
-5. **Tono y guías de voz** de la marca.
+5. **Tono y guías de voz** de la marca${brief.brand.arquetipos?.length ? ", con sus arquetipos" : ""}.
 6. **Ángulo asignado** a cada variación.
 
 ## SCORING (rúbrica 1-10) por variación

@@ -58,6 +58,24 @@ export const pesosPorOrden = (n: number): number[] => (n <= 1 ? [100] : n === 2 
 
 export const arquetipo = (clave: string): Arquetipo | undefined => ARQUETIPOS.find(a => a.clave === clave);
 
+/**
+ * Los arquetipos para un prompt (director y redactor): el principal marca el registro, los de apoyo se notan en
+ * proporción. Sin ninguno, vacío: el prompt de una marca sin arquetipos queda igual byte por byte.
+ */
+export const arquetiposParaPrompt = (lista: { nombre: string; comoSuena: string; peso: number }[] | undefined, para: 'director' | 'redactor'): string => {
+  if (!lista?.length) return '';
+  const [principal, ...apoyo] = lista;
+  const lineas = [
+    `- Principal (${principal.peso} %): ${principal.nombre} — ${principal.comoSuena}.`,
+    ...apoyo.map(a => `- De apoyo (${a.peso} %): ${a.nombre} — ${a.comoSuena}.`),
+  ].join('\n');
+  const regla =
+    para === 'director'
+      ? `REGLA: el "tone" de la campaña y el registro de cada ángulo salen de estos arquetipos: el principal en la mayoría de los ángulos y los de apoyo en proporción a su peso. Si la voz descrita arriba tira hacia otro arquetipo, ganan estos: la marca los eligió.`
+      : `REGLA: el principal marca el registro de cada texto; los de apoyo se notan en proporción a su peso, nunca por encima del principal. Mézclalos en un mismo texto: no escribas un texto por arquetipo ni nombres el arquetipo. Si la huella o los ejemplos suenan a otro arquetipo, toma de ellos el ritmo y las palabras, no el carácter.`;
+  return `\n## ARQUETIPOS DE LA MARCA (los eligió la marca)\n${lineas}\n${regla}\n`;
+};
+
 /** «Cuidador 60 % · Hombre común 25 % · Bufón 15 %»: el texto de la sección (herencia, tarjeta, versiones). */
 export const arquetiposEnTexto = (lista: ArquetipoElegido[]): string =>
   lista.map(a => `${arquetipo(a.clave)?.nombre ?? a.clave} ${a.peso} %`).join(' · ');

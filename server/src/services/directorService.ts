@@ -4,6 +4,7 @@ import { UsageEntry, extractUsage } from "./pricing.js";
 import { buildLocaleRulesBlock, resolveMarketLocale } from "./localeRules.js";
 import { esTratamiento } from "../comun/adn/tratamiento.js";
 import { reglasDeAdnEnPalabras } from "../comun/adn/estilo.js";
+import { arquetiposParaPrompt } from "../contrato/arquetipos.js";
 import { MANUAL_DE_OFICIO } from "./oficio.js";
 import {
   jsonObjectFormat,
@@ -78,7 +79,7 @@ ${stageBlock}
 - Propuesta de valor: ${params.valueProposition || "—"}
 - Voz: ${params.voice || "—"}
 - Guías de voz: ${params.brandVoiceGuidelines || "—"}
-${adnExtra(params)}
+${adnExtra(params)}${arquetiposParaPrompt(params.arquetipos, 'director')}
 ## CONTEXTO DE CAMPAÑA
 - Marca: ${params.clientName || "—"}
 - Producto/Servicio: ${params.product || "—"}

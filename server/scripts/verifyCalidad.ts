@@ -6,6 +6,7 @@
  *   npm run verify:calidad -- --caso terpel-1 --canales "Instagram Post,Google Ads"
  *   npm run verify:calidad -- --ablacion            # además, el mismo caso con el ADN recortado
  *   npm run verify:calidad -- --adn2                # el mismo caso sin y con las secciones del ADN 2.0 (F4)
+ *   npm run verify:calidad -- --arquetipos          # el mismo caso sin y con arquetipos; un juez ciego dice a cuál suena cada texto
  *
  * GASTA CRÉDITO DE IA: genera de verdad y después juzga. No corre en CI.
  * Se corre antes y después de cada cambio al motor, y la comparación se anota
@@ -39,6 +40,7 @@ import {
 } from '../src/services/aiClient.js';
 import { REGLAS_DE_OFICIO, detectarOficio } from '../src/services/oficio.js';
 import { faltasDeAdn } from '../src/comun/adn/estilo.js';
+import { ARQUETIPOS, arquetipo } from '../src/contrato/arquetipos.js';
 import { CopyParameters, CopyVariation } from '../src/types.js';
 import {
   LOBUENO_BRAND,
@@ -147,6 +149,61 @@ const VARIANTES_ADN2: { nombre: string; recortar: (p: Caso['params']) => Caso['p
   { nombre: 'con-adn-2', recortar: conAdn2 },
 ];
 
+/**
+ * Arquetipos (2026-12-03): el caso sin y con tres elegidos. Para LoBueno se eligen distintos del Sabio que adivina
+ * su huella pero compatibles con su voz escrita (sobria, con cifras): con Bufón de principal (2026-12-03) la voz y
+ * las guías, que son reglas, ganaban — 3 % de los textos — y es lo correcto.
+ */
+const ARQUETIPOS_DE_PRUEBA = [
+  { clave: 'cuidador', peso: 50 },
+  { clave: 'hombreComun', peso: 30 },
+  { clave: 'explorador', peso: 20 },
+] as const;
+const VARIANTES_ARQUETIPOS: { nombre: string; recortar: (p: Caso['params']) => Caso['params'] }[] = [
+  { nombre: 'sin-arquetipos', recortar: p => ({ ...p, arquetipos: undefined }) },
+  {
+    nombre: 'con-arquetipos',
+    recortar: p => ({
+      ...p,
+      arquetipos: ARQUETIPOS_DE_PRUEBA.map(a => ({ nombre: arquetipo(a.clave)!.nombre, comoSuena: arquetipo(a.clave)!.comoSuena, peso: a.peso })),
+    }),
+  },
+];
+
+/** El juez ciego: no sabe qué se eligió; dice a cuál de los 12 suena más cada texto. */
+const juzgarArquetipo = async (variaciones: CopyVariation[], marca: string, config: ReturnType<typeof serverAIConfig>): Promise<Record<string, string>> => {
+  const cliente = createAIClient(config);
+  const modelo = modeloDelJuez(config);
+  const respuesta = await chatCompletionConRetry(
+    cliente,
+    {
+      model: modelo,
+      messages: [
+        { role: 'system', content: 'Eres analista de marca. Clasificas textos publicitarios por arquetipo. Respondes SOLO en JSON válido.' },
+        {
+          role: 'user',
+          content: `Marca: "${marca}". Para cada texto, ¿a cuál de estos 12 arquetipos suena MÁS? Elige uno solo.
+${ARQUETIPOS.map(a => `- "${a.clave}": ${a.nombre} — ${a.comoSuena}`).join('\n')}
+
+## TEXTOS
+${variaciones.map(v => `- id: ${v.id}\n  texto: "${v.content.replace(/"/g, '\\"')}"`).join('\n')}
+
+## FORMATO
+{ "arquetipos": [ { "id": "el id literal", "arquetipo": "clave" } ] }`,
+        },
+      ],
+      response_format: jsonObjectFormat(cliente),
+      max_tokens: 4_000,
+      ...samplingParams(modelo, 0),
+    },
+    { etapa: 'juez-arquetipo', timeoutMs: TIEMPOS.llamada.critic * 2, intentosMax: 2 }
+  );
+  const crudo = respuesta.choices[0].message.content;
+  if (!crudo) return {};
+  const parsed = JSON.parse(stripJsonFence(crudo));
+  return Object.fromEntries((Array.isArray(parsed.arquetipos) ? parsed.arquetipos : []).map((x: { id: string; arquetipo: string }) => [x.id, x.arquetipo]));
+};
+
 interface Veredicto {
   id: string;
   faltas: string[];
@@ -225,6 +282,8 @@ interface Corrida {
   detector: number;
   /** Textos con alguna falta a lo que el ADN dice que no se toca (comun/adn/estilo.ts), sin IA. */
   adn: number;
+  /** Con `--arquetipos`: cuántos textos suenan a cada uno, según el juez ciego. */
+  arquetipos?: Record<string, number>;
   /** Lo que tardó la generación (sin el juez). */
   segundos: number;
   ejemplos: { texto: string; faltas: string[]; nota?: string }[];
@@ -243,7 +302,9 @@ async function main() {
   const canales = (argumento('canales') || CANALES_POR_DEFECTO.join(',')).split(',').map(s => s.trim());
   const casos = cargarCasos();
   const soloVariantes = argumento('variantes')?.split(',').map(v => v.trim());
-  const recortes = bandera('adn2')
+  const recortes = bandera('arquetipos')
+    ? VARIANTES_ARQUETIPOS.filter(v => !soloVariantes || soloVariantes.includes(v.nombre))
+    : bandera('adn2')
     ? VARIANTES_ADN2.filter(v => !soloVariantes || soloVariantes.includes(v.nombre))
     : bandera('ablacion')
       ? RECORTES
@@ -301,8 +362,19 @@ async function main() {
         v => faltasDeAdn(v.content, { frases: reglasAdn.frasesIntocables, reglas: reglasAdn.reglasDeEstilo }).length > 0
       ).length;
 
+      let arquetipos: Record<string, number> | undefined;
+      if (bandera('arquetipos')) {
+        arquetipos = {};
+        for (const canal of canales) {
+          const delCanal = variaciones.filter(v => v.platform === canal);
+          if (!delCanal.length) continue;
+          for (const a of Object.values(await juzgarArquetipo(delCanal, marca, config))) arquetipos[a] = (arquetipos[a] ?? 0) + 1;
+        }
+      }
+
       resultados.push({
         caso: caso.nombre,
+        arquetipos,
         recorte: recorte.nombre,
         textos: variaciones.length,
         costoUsd: r.usage?.costUsd ?? 0,
@@ -335,6 +407,15 @@ async function main() {
   console.log(['detector sin IA'.padEnd(22), ...det].join(' '));
   const adn = resultados.map(r => (r.textos ? ((100 * r.adn) / r.textos).toFixed(0) : '—').padStart(18));
   console.log(['ADN que no se toca'.padEnd(22), ...adn].join(' '));
+  if (bandera('arquetipos')) {
+    console.log('\n--- a qué arquetipo suena cada texto (juez ciego), % de los textos ---');
+    console.log(`elegidos en «con»: ${ARQUETIPOS_DE_PRUEBA.map(a => `${arquetipo(a.clave)!.nombre} ${a.peso} %`).join(' · ')}`);
+    for (const r of resultados) {
+      const n = Object.values(r.arquetipos ?? {}).reduce((a, b) => a + b, 0) || 1;
+      const filas = Object.entries(r.arquetipos ?? {}).sort((a, b) => b[1] - a[1]);
+      console.log(`${r.recorte.padEnd(16)} ${filas.map(([k, v]) => `${arquetipo(k)?.nombre ?? k} ${Math.round((100 * v) / n)}`).join(' · ')}`);
+    }
+  }
   const costo = resultados.reduce((a, r) => a + r.costoUsd, 0);
   console.log(['segundos'.padEnd(22), ...resultados.map(r => String(r.segundos).padStart(18))].join(' '));
   console.log(`\ncosto de generación: USD ${costo.toFixed(4)} (el juez no está incluido)`);
