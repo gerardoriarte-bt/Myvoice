@@ -1,6 +1,6 @@
 import React from 'react';
 import CompletarConIa from './CompletarConIa';
-import { ArrowUpRight, Check, Lock, Pencil, Sparkles, Star } from 'lucide-react';
+import { AlertTriangle, ArrowUpRight, Check, Lock, Pencil, Sparkles, Star } from 'lucide-react';
 import type { AdnDeMarca as Adn, ClaveAdn, ContenidoSeccionAdn } from '../../types';
 import { clientApi } from '../../services/api';
 import Info from '../ui/Info';
@@ -268,6 +268,12 @@ const AdnDeMarca: React.FC<Props> = ({ clientId, marca, madreDeclarada, submarca
             <p className={`line-clamp-3 ${vacia ? 'text-gray-400' : 'text-gray-700'}`}>{resumen || '—'}</p>
           )}
           {ev.motivo && !vacia && <p className="mt-1 text-[11px] text-amber-700">{ev.motivo}</p>}
+          {ev.aviso && (
+            <p className="mt-1.5 flex gap-1.5 rounded-md bg-amber-50 px-2 py-1.5 text-[11px] leading-snug text-amber-800">
+              <AlertTriangle className="mt-px h-3 w-3 shrink-0" />
+              <span>{ev.aviso}</span>
+            </p>
+          )}
           {s.clave === 'asiSuena' && vacia && (
             <p className="mt-1 text-[11px] text-gray-500">Mientras tanto el motor usa los 5 últimos textos aprobados.</p>
           )}
@@ -475,6 +481,7 @@ const AdnDeMarca: React.FC<Props> = ({ clientId, marca, madreDeclarada, submarca
           sumaA={madre && enEdicion.modos.length === 1 ? madre.name : null}
           corrigiendoPropuesta={edicion.propuesta}
           arquetipoSugerido={arquetipoSugerido}
+          vozEscrita={[adn.secciones.voz?.texto, adn.secciones.reglasDeEstilo?.texto].filter(Boolean).join('\n')}
           onCerrar={() => setEdicion(null)}
           onGuardar={async contenido => {
             await hacer(enEdicion.clave, async () => {

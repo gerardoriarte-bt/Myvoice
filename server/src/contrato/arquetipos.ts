@@ -79,3 +79,76 @@ export const arquetiposParaPrompt = (lista: { nombre: string; comoSuena: string;
 /** «Cuidador 60 % · Hombre común 25 % · Bufón 15 %»: el texto de la sección (herencia, tarjeta, versiones). */
 export const arquetiposEnTexto = (lista: ArquetipoElegido[]): string =>
   lista.map(a => `${arquetipo(a.clave)?.nombre ?? a.clave} ${a.peso} %`).join(' · ');
+
+/**
+ * Lo que en una voz escrita tira contra cada arquetipo (2026-12-03). `verify:calidad -- --arquetipos` mostró que
+ * los arquetipos no le ganan a una voz escrita que dice otra cosa: LoBueno, «sobria, directa y demostrativa», no
+ * sonó a Bufón aunque lo eligió al 50 %. Sin IA y sin gasto: palabras de la voz y de las notas de estilo. Una frase
+ * con «sin» o «no» (`sin humor`) choca tal cual; una palabra sola no cuenta si va negada («nada formal»).
+ */
+const CHOQUES: Record<ClaveArquetipo, string[]> = {
+  inocente: ['ironic', 'sarcas', 'provoca', 'crud', 'acid', 'cinic'],
+  hombreComun: ['sofisticad', 'exclusiv', 'elitista', 'lujo', 'tecnic', 'institucional', 'solemne'],
+  explorador: ['conservador', 'tradicional', 'predecible', 'quiet'],
+  sabio: ['chistos', 'juguet', 'irreveren', 'desenfad', 'exagerad', 'sin datos', 'sin cifras'],
+  heroe: ['pausad', 'suave', 'relajad', 'tranquil', 'conformis'],
+  rebelde: ['conservador', 'tradicional', 'prudente', 'mesurad', 'institucional', 'formal', 'neutral'],
+  mago: ['literal', 'demostrativ', 'sobri', 'sin promesas', 'sin exagerar'],
+  amante: ['sobri', 'tecnic', 'fri', 'distante', 'neutral', 'demostrativ'],
+  bufon: ['sobri', 'seri', 'formal', 'solemne', 'institucional', 'demostrativ', 'sin humor', 'sin chistes', 'sin bromas'],
+  cuidador: ['agresiv', 'provoca', 'irreveren', 'sarcas', 'desafiant', 'frontal'],
+  gobernante: ['informal', 'irreveren', 'desenfad', 'juguet', 'chistos', 'relajad'],
+  creador: ['conservador', 'tradicional', 'convencional', 'predecible', 'sobri'],
+};
+
+const NEGACION = /(?:^|\s)(?:no|nunca|sin|nada|ni|jamas|evita|evitar|evitamos|cero)\s+(?:\S+\s+)?$/;
+
+const plano = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/** Las palabras de `texto` que tiran contra un arquetipo, como aparecen en el texto. */
+export const palabrasQueChocan = (clave: string, texto: string): string[] => {
+  const raices = CHOQUES[clave as ClaveArquetipo];
+  if (!raices || !texto) return [];
+  const t = plano(texto);
+  const original = texto;
+  const halladas: string[] = [];
+  for (const raiz of raices) {
+    const re = new RegExp(`\\b${raiz}[a-z]*`, 'g');
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(t))) {
+      const frase = raiz.includes(' ');
+      if (!frase && NEGACION.test(t.slice(0, m.index))) continue;
+      // El plano tiene el mismo largo que el original salvo tildes combinadas: se toma del original si cuadra.
+      const palabra = plano(original.slice(m.index, m.index + m[0].length)) === m[0] ? original.slice(m.index, m.index + m[0].length) : m[0];
+      if (!halladas.some(h => plano(h) === plano(palabra))) halladas.push(palabra.toLowerCase());
+      break;
+    }
+  }
+  return halladas;
+};
+
+export interface ChoqueConLaVoz {
+  clave: ClaveArquetipo;
+  nombre: string;
+  peso: number;
+  palabras: string[];
+}
+
+/**
+ * Los arquetipos elegidos con los que choca la voz escrita (la voz y las notas de estilo, juntas). Solo cuentan los
+ * de peso ≥ 25: uno de apoyo chico no cambia el texto y avisar por él sería ruido.
+ */
+export const choquesConLaVoz = (elegidos: ArquetipoElegido[] | undefined, voz: string): ChoqueConLaVoz[] =>
+  (elegidos ?? [])
+    .filter(a => a.peso >= 25)
+    .map(a => ({ clave: a.clave, nombre: arquetipo(a.clave)?.nombre ?? a.clave, peso: a.peso, palabras: palabrasQueChocan(a.clave, voz) }))
+    .filter(c => c.palabras.length > 0);
+
+/** El aviso en palabras de la pantalla, o null si no hay choque. */
+export const avisoDeChoque = (choques: ChoqueConLaVoz[]): string | null => {
+  if (!choques.length) return null;
+  const [c, ...resto] = choques;
+  const palabras = (p: string[]) => p.slice(0, 3).map(x => `«${x}»`).join(', ');
+  const otros = resto.length ? ` También choca con ${resto.map(r => r.nombre).join(' y ')}.` : '';
+  return `La voz dice ${palabras(c.palabras)}: tira contra ${c.nombre} (${c.peso} %). Ajusta la voz o los arquetipos, o el peso no se va a notar.${otros}`;
+};

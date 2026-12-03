@@ -343,7 +343,7 @@ export interface AdnDeMarca {
     porcentaje: number;
     minimo: number;
     apta: boolean;
-    secciones: { clave: ClaveAdn; nombre: string; critica: boolean; estado: EstadoSeccionAdn; motivo: string | null; propuestaPendiente: boolean }[];
+    secciones: { clave: ClaveAdn; nombre: string; critica: boolean; estado: EstadoSeccionAdn; motivo: string | null; propuestaPendiente: boolean; aviso?: string | null }[];
     faltan: ClaveAdn[];
   };
   filas: Partial<

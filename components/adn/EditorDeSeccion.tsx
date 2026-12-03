@@ -21,6 +21,8 @@ interface Props {
   corrigiendoPropuesta?: boolean;
   /** Arquetipos: el que adivina la huella de voz, como sugerencia. */
   arquetipoSugerido?: string | null;
+  /** Arquetipos: la voz y las notas de estilo, para avisar en vivo si tiran contra lo que se elige. */
+  vozEscrita?: string;
   onGuardar: (contenido: ContenidoSeccionAdn) => Promise<void>;
   onCerrar: () => void;
 }
@@ -37,7 +39,7 @@ const PISTAS: Partial<Record<string, string>> = {
   keywords: 'energía, movilidad, estaciones',
 };
 
-const EditorDeSeccion: React.FC<Props> = ({ seccion, inicial, sumaA, corrigiendoPropuesta, arquetipoSugerido, onGuardar, onCerrar }) => {
+const EditorDeSeccion: React.FC<Props> = ({ seccion, inicial, sumaA, corrigiendoPropuesta, arquetipoSugerido, vozEscrita, onGuardar, onCerrar }) => {
   const [texto, setTexto] = React.useState(inicial.texto ?? '');
   const [ejemplos, setEjemplos] = React.useState<string[]>(
     inicial.ejemplos?.length ? inicial.ejemplos.map(e => e.texto) : ['']
@@ -109,7 +111,7 @@ const EditorDeSeccion: React.FC<Props> = ({ seccion, inicial, sumaA, corrigiendo
           )}
 
           {seccion.clave === 'arquetipos' ? (
-            <SelectorDeArquetipos valor={arquetipos} onCambio={setArquetipos} sugerido={arquetipoSugerido} />
+            <SelectorDeArquetipos valor={arquetipos} onCambio={setArquetipos} sugerido={arquetipoSugerido} vozEscrita={vozEscrita} />
           ) : seccion.clave === 'tratamiento' ? (
             <div className="space-y-2">
               {TRATAMIENTOS.map(t => (

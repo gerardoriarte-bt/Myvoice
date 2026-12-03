@@ -1,6 +1,6 @@
 import React from 'react';
-import { ArrowUp, Sparkles, X } from 'lucide-react';
-import { ARQUETIPOS, MAX_ARQUETIPOS, arquetipo, pesosPorOrden } from '../../server/src/contrato/arquetipos';
+import { AlertTriangle, ArrowUp, Sparkles, X } from 'lucide-react';
+import { ARQUETIPOS, type ArquetipoElegido, MAX_ARQUETIPOS, arquetipo, avisoDeChoque, choquesConLaVoz, pesosPorOrden } from '../../server/src/contrato/arquetipos';
 import type { ContenidoSeccionAdn } from '../../types';
 
 /**
@@ -37,11 +37,14 @@ const SelectorDeArquetipos: React.FC<{
   valor: ArquetiposEnEdicion;
   onCambio: (v: ArquetiposEnEdicion) => void;
   sugerido?: string | null;
-}> = ({ valor, onCambio, sugerido }) => {
+  /** La voz escrita de la marca: si tira contra lo elegido, se avisa mientras se elige (lo mismo que la tarjeta). */
+  vozEscrita?: string;
+}> = ({ valor, onCambio, sugerido, vozEscrita }) => {
   const v = conPesos(valor);
   const lleno = v.lista.length >= MAX_ARQUETIPOS;
   const claveSugerida = claveDeNombre(sugerido);
   const total = totalDe(v);
+  const choque = avisoDeChoque(choquesConLaVoz(v.lista as ArquetipoElegido[], vozEscrita ?? ''));
   const cambiar = (siguiente: ArquetiposEnEdicion) => onCambio(conPesos(siguiente));
 
   const alternar = (clave: string) => {
@@ -180,6 +183,12 @@ const SelectorDeArquetipos: React.FC<{
               <span className={`font-bold ${total === 100 ? 'text-teal-700' : 'text-red-600'}`}>{total} %</span>
             </div>
           </>
+        )}
+        {choque && (
+          <p className="flex gap-1.5 rounded-lg bg-amber-50 px-2.5 py-2 text-[11px] leading-snug text-amber-800">
+            <AlertTriangle className="mt-px h-3.5 w-3.5 shrink-0" />
+            <span>{choque}</span>
+          </p>
         )}
         <p className="text-[11px] leading-snug text-gray-500">
           Por orden reparte 50 · 30 · 20 (con dos, 65 · 35). Con porcentaje, tiene que sumar 100.

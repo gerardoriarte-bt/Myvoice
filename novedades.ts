@@ -55,6 +55,7 @@ export const NOVEDADES: Novedad[] = [
       'En el ADN, «Cómo suena» tiene una sección nueva: Arquetipos. Eliges hasta 3 de los 12 clásicos (Sabio, Cuidador, Bufón…).',
       'Repartes su peso por orden (50 · 30 · 20) o por porcentaje: el primero marca el tono de los textos y los otros se notan en proporción.',
       'Es opcional: no cambia el porcentaje del ADN. Si la huella de voz sugiere uno, lo ves como sugerencia; lo que elijas gana.',
+      'Si la voz escrita tira para otro lado (por ejemplo «sobria» con Bufón), las tarjetas de Voz y Arquetipos te avisan: ajusta una de las dos para que el peso se note.',
     ],
   },
   {
