@@ -132,12 +132,22 @@ const AdnDeMarca: React.FC<Props> = ({ clientId, marca, madreDeclarada, submarca
    * Un cambio: se hace y se avisa a Marcas, que sube `recarga` (esta pantalla y la franja de revisión
    * vuelven a leer) y recarga las marcas para el chip. Un error queda arriba de las tarjetas.
    */
+  /**
+   * Después de guardar: quien pasa `recarga` (Marcas) la sube en `onCambio` y esta pantalla vuelve a leer sola;
+   * sin ella (la pantalla ADN del marco por procesos) se vuelve a leer acá. Antes ahí el estado, el anillo y los
+   * avisos no cambiaban hasta recargar la página (2026-12-03).
+   */
+  const trasCambio = async () => {
+    if (recarga === undefined) await cargar();
+    onCambio();
+  };
+
   const hacer = async (clave: string, accion: () => Promise<unknown>) => {
     setOcupado(clave);
     setError(null);
     try {
       await accion();
-      onCambio();
+      await trasCambio();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo guardar');
       throw e;
@@ -498,7 +508,7 @@ const AdnDeMarca: React.FC<Props> = ({ clientId, marca, madreDeclarada, submarca
         <EditorDeAudiencias
           clientId={clientId}
           marca={marca}
-          onCambio={onCambio}
+          onCambio={() => void trasCambio()}
           onCerrar={() => setEdicion(null)}
         />
       )}
