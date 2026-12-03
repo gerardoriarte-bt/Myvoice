@@ -247,6 +247,58 @@ async function main() {
         params.feedbackExamples[0]?.content === 'a',
       JSON.stringify({ p: params.productos, f: params.frasesIntocables, r: params.reglasDeEstilo, e: params.feedbackExamples[0] })
     );
+
+    // 14. Arquetipos (2026-12-03): hasta 3 con su peso, opcionales y sin mover el porcentaje.
+    comprobar('sin arquetipos, el motor no recibe ninguno', params.arquetipos.length === 0);
+    const antes = completitudAdn(await resolverAdn(sola.id)).porcentaje;
+    await guardarSeccion(
+      sola.id,
+      'arquetipos',
+      { contenido: { texto: '', reparto: 'porcentaje', arquetipos: [{ clave: 'bufon', peso: 15 }, { clave: 'cuidador', peso: 60 }, { clave: 'hombreComun', peso: 25 }] } as never },
+      yo
+    );
+    const conArq = completitudAdn(await resolverAdn(sola.id));
+    comprobar(
+      'elegirlos completa la sección sin cambiar el porcentaje',
+      conArq.secciones.find(s => s.clave === 'arquetipos')?.estado === 'COMPLETA' && conArq.porcentaje === antes,
+      `${antes} → ${conArq.porcentaje}`
+    );
+    const { params: conPeso } = await parametrosDeGeneracion(perfil, await prisma.client.findUniqueOrThrow({ where: { id: sola.id } }));
+    comprobar(
+      'el motor los recibe de mayor a menor peso',
+      conPeso.arquetipos.map((a: { nombre: string; peso: number }) => `${a.nombre} ${a.peso}`).join(', ') === 'Cuidador 60, Hombre común 25, Bufón 15',
+      JSON.stringify(conPeso.arquetipos)
+    );
+    const noSuma = await guardarSeccion(
+      sola.id,
+      'arquetipos',
+      { contenido: { texto: '', reparto: 'porcentaje', arquetipos: [{ clave: 'bufon', peso: 50 }, { clave: 'mago', peso: 30 }] } as never },
+      yo
+    ).then(() => 'guardó', (e: TenantError) => e.statusCode);
+    comprobar('si no suman 100 es 400', noSuma === 400, String(noSuma));
+
+    // La voz escrita que tira contra los arquetipos se avisa en las dos tarjetas, sin bajar el porcentaje.
+    await guardarSeccion(sola.id, 'voz', { contenido: { texto: 'Sobria y demostrativa: una cifra en cada afirmación, nada de adornos.' } }, yo);
+    await guardarSeccion(
+      sola.id,
+      'arquetipos',
+      { contenido: { texto: '', reparto: 'orden', arquetipos: [{ clave: 'bufon', peso: 0 }, { clave: 'cuidador', peso: 0 }] } as never },
+      yo
+    );
+    const chocan = completitudAdn(await resolverAdn(sola.id));
+    const aviso = chocan.secciones.find(s => s.clave === 'arquetipos')?.aviso ?? '';
+    comprobar(
+      'la voz que tira contra el principal se avisa en Voz y en Arquetipos',
+      aviso.includes('Bufón') && aviso.includes('«sobria»') && chocan.secciones.find(s => s.clave === 'voz')?.aviso === aviso,
+      aviso
+    );
+    await guardarSeccion(sola.id, 'voz', { contenido: { texto: 'Cercana y con humor, nada formal: habla como la gente en la calle, con una sonrisa.' } }, yo);
+    const sinChoque = completitudAdn(await resolverAdn(sola.id));
+    comprobar(
+      'una voz negada («nada formal») no se avisa',
+      sinChoque.secciones.every(s => s.aviso === null),
+      JSON.stringify(sinChoque.secciones.filter(s => s.aviso).map(s => s.aviso))
+    );
   } finally {
     await prisma.notificacion.deleteMany({ where: { workspaceId: workspace.id } });
     await prisma.contentDNAProfile.deleteMany({ where: { client: { workspaceId: workspace.id } } });

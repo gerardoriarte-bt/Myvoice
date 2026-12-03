@@ -35,6 +35,7 @@ export const GRUPOS: { id: string; nombre: string; ayuda: string; secciones: Sec
     secciones: [
       { clave: 'voz', nombre: 'Voz y personalidad', critica: true, modos: ['HEREDA', 'PROPIA'], ayuda: 'Cómo es la marca cuando habla. Con menos de una frase completa queda débil.' },
       { clave: 'tratamiento', nombre: 'Tratamiento', critica: true, modos: ['HEREDA', 'PROPIA'], ayuda: 'Tú, usted o vos (el voseo paisa de Antioquia). El motor lo cumple en todos los textos y el revisor marca el que no.' },
+      { clave: 'arquetipos', nombre: 'Arquetipos', critica: false, modos: ['HEREDA', 'PROPIA'], ayuda: 'Hasta 3 de los 12 arquetipos clásicos, con su peso: el primero marca el registro y los otros se notan en proporción. Opcional: no cambia el porcentaje del ADN. Si se eligen, ganan sobre el que sugiere la huella de voz.' },
       { clave: 'asiSuena', nombre: 'Así suena', critica: false, modos: ['HEREDA', 'PROPIA'], ayuda: 'Textos que la marca dio por buenos y el redactor imita. Hacen falta 3. Mientras no haya, el motor usa los 5 últimos aprobados.' },
     ],
   },

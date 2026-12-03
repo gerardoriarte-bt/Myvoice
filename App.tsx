@@ -1286,6 +1286,7 @@ const App: React.FC = () => {
             onCambio={() => void recargarMarcas()}
             soloLectura={!actuaEn(currentUser, isAdmin, PASOS[0], activeClient.id)}
             enfocar={adnEnfocado}
+            arquetipoSugerido={activeClient.brandFingerprint?.archetype ?? null}
           />
           {/* Un solo ADN (2026-11-24): el manual y el fingerprint son fuentes del ADN y viven con él. */}
           <section className="space-y-2">

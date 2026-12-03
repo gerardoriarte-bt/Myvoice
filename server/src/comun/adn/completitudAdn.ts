@@ -1,5 +1,6 @@
 import type { AdnResuelto } from './resolverAdn.js';
-import { ClaveAdn, DESCRIPTORES, DefinicionSeccion, GrupoAdn, SECCIONES_ADN } from './secciones.js';
+import { avisoDeChoque, choquesConLaVoz } from '../../contrato/arquetipos.js';
+import { ClaveAdn, DESCRIPTORES, DefinicionSeccion, GrupoAdn, SECCIONES_ADN, seccion } from './secciones.js';
 
 /**
  * La completitud del ADN (ADN-4, ADN-5, docs/plan-adn-2.md): el único lugar que la calcula.
@@ -30,6 +31,11 @@ export interface SeccionEvaluada {
   motivo: string | null;
   /** Hay algo propuesto por la IA esperando confirmación. */
   propuestaPendiente: boolean;
+  /**
+   * Algo que no baja el porcentaje pero conviene corregir: hoy, la voz escrita que tira contra los arquetipos
+   * elegidos (en las tarjetas de Voz y de Arquetipos). NULL si no hay nada.
+   */
+  aviso: string | null;
 }
 
 export interface Completitud {
@@ -79,6 +85,8 @@ const evaluar = (def: DefinicionSeccion, adn: AdnResuelto): { estado: EstadoSecc
       if (!texto && !medibles) return { estado: 'VACIA', motivo: 'Vacía' };
       return medibles ? completa : { estado: 'DEBIL', motivo: 'Solo notas: ninguna regla que se verifique sola' };
     }
+    case 'arquetipos':
+      return s.contenido.arquetipos?.length ? completa : { estado: 'VACIA', motivo: 'Sin elegir' };
     default:
       return texto ? completa : { estado: 'VACIA', motivo: 'Vacía' };
   }
@@ -91,7 +99,14 @@ const porcentajeDe = (estados: Map<ClaveAdn, EstadoSeccion>): number => {
 };
 
 /** `pendientes`: las claves de la marca con una propuesta de la IA sin confirmar (`conPropuesta`). */
+/** La voz y las notas de estilo contra los arquetipos elegidos (`choquesConLaVoz`). */
+export const avisoDeArquetipos = (adn: AdnResuelto): string | null =>
+  avisoDeChoque(
+    choquesConLaVoz(adn.secciones.arquetipos?.contenido.arquetipos, [adn.secciones.voz?.texto, adn.secciones.reglasDeEstilo?.texto].filter(Boolean).join('\n'))
+  );
+
 export const completitudAdn = (adn: AdnResuelto, pendientes: Set<string> = new Set()): Completitud => {
+  const aviso = avisoDeArquetipos(adn);
   const secciones = SECCIONES_ADN.map(def => ({
     clave: def.clave,
     nombre: def.nombre,
@@ -99,6 +114,7 @@ export const completitudAdn = (adn: AdnResuelto, pendientes: Set<string> = new S
     critica: def.critica,
     ...evaluar(def, adn),
     propuestaPendiente: pendientes.has(def.clave),
+    aviso: def.clave === 'arquetipos' || def.clave === 'voz' ? aviso : null,
   }));
   const estados = new Map(secciones.map(s => [s.clave, s.estado as EstadoSeccion]));
   const porcentaje = porcentajeDe(estados);
@@ -109,7 +125,7 @@ export const completitudAdn = (adn: AdnResuelto, pendientes: Set<string> = new S
   const hipotesis = new Map(estados);
   for (const c of faltan) hipotesis.set(c, 'COMPLETA');
   const resto = secciones
-    .filter(s => !s.critica && s.estado !== 'COMPLETA')
+    .filter(s => !s.critica && s.estado !== 'COMPLETA' && (seccion(s.clave)?.peso ?? 0) > 0)
     .sort((a, b) => VALOR[a.estado] - VALOR[b.estado]);
   for (const s of resto) {
     if (porcentajeDe(hipotesis) >= MINIMO_ADN) break;

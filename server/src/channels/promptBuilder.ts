@@ -1,6 +1,7 @@
 import { FunnelStage } from "../types.js";
 import { ChannelBrief, ChannelSpec, SlotSpec } from "./types.js";
 import { renderFingerprintForPrompt } from "../services/voiceFingerprintService.js";
+import { arquetiposParaPrompt } from "../contrato/arquetipos.js";
 import { reglaDeTratamiento } from "../comun/adn/tratamiento.js";
 import { reglasDeAdnEnPalabras } from "../comun/adn/estilo.js";
 import { MANUAL_DE_OFICIO } from "../services/oficio.js";
@@ -137,6 +138,8 @@ Respondes SOLO en JSON válido. Sin texto fuera del JSON.
 `.trim();
 };
 
+const renderArquetipos = (brief: ChannelBrief): string => arquetiposParaPrompt(brief.brand.arquetipos, 'redactor');
+
 /**
  * Campaign-level block — identical across all channel calls in a single generation.
  * Rendered as the tail of the cacheable system message.
@@ -165,7 +168,7 @@ ${brief.spine.angles.map(a => `  • ${a.name}: ${a.premise} (registro: ${a.regi
 - Voz: ${brief.brand.voice || "—"}
 - Guías de voz: ${brief.brand.brandVoiceGuidelines || "—"}
 ${renderProductosYReglas(brief)}
-${brief.brand.fingerprint ? renderFingerprintForPrompt(brief.brand.fingerprint) : ""}
+${renderArquetipos(brief)}${brief.brand.fingerprint ? renderFingerprintForPrompt(brief.brand.fingerprint, { sinArquetipo: Boolean(brief.brand.arquetipos?.length) }) : ""}
 
 ## CONTEXTO DE CAMPAÑA
 - Producto/Servicio: ${brief.campaign.product || "—"}
@@ -182,7 +185,7 @@ Aplican a TODOS los canales. El detalle de slots y límites llega en el bloque d
 2. **Prohibiciones**: las palabras listadas y sus paráfrasis cercanas (zona semántica) están prohibidas.
 3. **Concepto creativo y assets**: literal en slots cortos según la regla declarada en el canal; expansión coherente en slots largos. Nombres de campaña, slogans y premios, sin tocar.
 4. **Manual de oficio**: asertivo, sin grasa, sin relleno, sin manifiestos, un solo campo semántico.
-5. **Tono y guías de voz** de la marca.
+5. **Tono y guías de voz** de la marca${brief.brand.arquetipos?.length ? ", con sus arquetipos" : ""}.
 6. **Ángulo asignado** a cada variación.
 
 ## SCORING (rúbrica 1-10) por variación

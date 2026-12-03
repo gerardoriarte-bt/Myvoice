@@ -284,6 +284,7 @@ export type ClaveAdn =
   | 'audiencias'
   | 'voz'
   | 'tratamiento'
+  | 'arquetipos'
   | 'asiSuena'
   | 'prohibiciones'
   | 'frasesIntocables'
@@ -323,6 +324,9 @@ export interface ContenidoSeccionAdn {
   ejemplos?: { texto: string; platform?: string; savedVariationId?: string }[];
   reglas?: ReglasMedibles;
   audiencias?: { id: string; nombre: string; descriptores: DescriptoresAudiencia }[];
+  /** De arquetipos: hasta 3, de mayor a menor peso, que suman 100 (server/src/contrato/arquetipos.ts). */
+  arquetipos?: { clave: string; peso: number }[];
+  reparto?: 'orden' | 'porcentaje';
 }
 
 /** GET /clients/:id/adn. */
@@ -339,7 +343,7 @@ export interface AdnDeMarca {
     porcentaje: number;
     minimo: number;
     apta: boolean;
-    secciones: { clave: ClaveAdn; nombre: string; critica: boolean; estado: EstadoSeccionAdn; motivo: string | null; propuestaPendiente: boolean }[];
+    secciones: { clave: ClaveAdn; nombre: string; critica: boolean; estado: EstadoSeccionAdn; motivo: string | null; propuestaPendiente: boolean; aviso?: string | null }[];
     faltan: ClaveAdn[];
   };
   filas: Partial<

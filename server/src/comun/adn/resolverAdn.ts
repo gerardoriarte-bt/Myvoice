@@ -32,7 +32,7 @@ export interface SeccionResuelta {
 /** Una sección sin nada: ni texto, ni ejemplos, ni audiencias, ni reglas. */
 export const estaVacio = (c: ContenidoSeccion | undefined): boolean =>
   !c ||
-  (!c.texto?.trim() && !c.ejemplos?.length && !c.audiencias?.length && !Object.keys(c.reglas ?? {}).length);
+  (!c.texto?.trim() && !c.ejemplos?.length && !c.audiencias?.length && !c.arquetipos?.length && !Object.keys(c.reglas ?? {}).length);
 
 export interface AdnResuelto {
   clientId: string;

@@ -2,6 +2,7 @@ import React from 'react';
 import { Plus, Trash2, X } from 'lucide-react';
 import type { ContenidoSeccionAdn, ReglasMedibles } from '../../types';
 import { SeccionEnPantalla, TRATAMIENTOS } from './catalogo';
+import SelectorDeArquetipos, { ArquetiposEnEdicion, arquetiposParaGuardar } from './SelectorDeArquetipos';
 
 /**
  * Editar una sección del ADN (docs/plan-adn-2.md, F2). Un modal por sección, con el campo que pide cada
@@ -18,6 +19,10 @@ interface Props {
   sumaA?: string | null;
   /** «Corregir» una propuesta de la IA: el título lo dice. */
   corrigiendoPropuesta?: boolean;
+  /** Arquetipos: el que adivina la huella de voz, como sugerencia. */
+  arquetipoSugerido?: string | null;
+  /** Arquetipos: la voz y las notas de estilo, para avisar en vivo si tiran contra lo que se elige. */
+  vozEscrita?: string;
   onGuardar: (contenido: ContenidoSeccionAdn) => Promise<void>;
   onCerrar: () => void;
 }
@@ -34,12 +39,16 @@ const PISTAS: Partial<Record<string, string>> = {
   keywords: 'energía, movilidad, estaciones',
 };
 
-const EditorDeSeccion: React.FC<Props> = ({ seccion, inicial, sumaA, corrigiendoPropuesta, onGuardar, onCerrar }) => {
+const EditorDeSeccion: React.FC<Props> = ({ seccion, inicial, sumaA, corrigiendoPropuesta, arquetipoSugerido, vozEscrita, onGuardar, onCerrar }) => {
   const [texto, setTexto] = React.useState(inicial.texto ?? '');
   const [ejemplos, setEjemplos] = React.useState<string[]>(
     inicial.ejemplos?.length ? inicial.ejemplos.map(e => e.texto) : ['']
   );
   const [reglas, setReglas] = React.useState<ReglasMedibles>(inicial.reglas ?? {});
+  const [arquetipos, setArquetipos] = React.useState<ArquetiposEnEdicion>({
+    lista: inicial.arquetipos ?? [],
+    reparto: inicial.reparto ?? 'orden',
+  });
   const [guardando, setGuardando] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
 
@@ -55,6 +64,15 @@ const EditorDeSeccion: React.FC<Props> = ({ seccion, inicial, sumaA, corrigiendo
         .map(t => inicial.ejemplos?.find(e => e.texto === t) ?? { texto: t });
     }
     if (seccion.clave === 'reglasDeEstilo') contenido.reglas = reglas;
+    if (seccion.clave === 'arquetipos') {
+      const r = arquetiposParaGuardar(arquetipos);
+      if ('error' in r) {
+        setError(r.error);
+        setGuardando(false);
+        return;
+      }
+      Object.assign(contenido, r);
+    }
     try {
       await onGuardar(contenido);
     } catch (e) {
@@ -72,7 +90,7 @@ const EditorDeSeccion: React.FC<Props> = ({ seccion, inicial, sumaA, corrigiendo
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4" onClick={onCerrar}>
-      <div className="w-full max-w-[560px] rounded-2xl bg-white shadow-xl" onClick={e => e.stopPropagation()}>
+      <div className={`w-full ${seccion.clave === 'arquetipos' ? 'max-w-[960px]' : 'max-w-[560px]'} rounded-2xl bg-white shadow-xl`} onClick={e => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-3 border-b border-gray-100 px-5 py-4">
           <div>
             <h3 className="text-[15px] font-semibold text-gray-900">
@@ -92,7 +110,9 @@ const EditorDeSeccion: React.FC<Props> = ({ seccion, inicial, sumaA, corrigiendo
             </p>
           )}
 
-          {seccion.clave === 'tratamiento' ? (
+          {seccion.clave === 'arquetipos' ? (
+            <SelectorDeArquetipos valor={arquetipos} onCambio={setArquetipos} sugerido={arquetipoSugerido} vozEscrita={vozEscrita} />
+          ) : seccion.clave === 'tratamiento' ? (
             <div className="space-y-2">
               {TRATAMIENTOS.map(t => (
                 <button

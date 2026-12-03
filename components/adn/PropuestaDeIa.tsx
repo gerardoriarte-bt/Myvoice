@@ -22,6 +22,7 @@ interface Props {
 
 export const textoDeContenido = (clave: string, c: ContenidoSeccionAdn): string[] => {
   if (clave === 'tratamiento') return [TRATAMIENTOS.find(t => t.valor === c.texto)?.nombre ?? c.texto];
+  if (clave === 'arquetipos') return c.texto ? [c.texto] : [];
   if (clave === 'asiSuena') return (c.ejemplos ?? []).map(e => `«${e.texto}»`);
   if (clave === 'reglasDeEstilo') {
     const r = c.reglas ?? {};

@@ -420,7 +420,13 @@ proposals too instead of writing the DNA. Since 2026-12-02 «Completar con IA» 
 approved copy (≥ 8 texts → only voice, style rules and treatment), its website (`comun/adn/fuenteWeb.ts`: http/https on 80/443,
 every resolved IP public, the connection pinned to the validated IP, ≤ 3 redirects each re-validated, 10 s, 1.5 MB; the URL is kept in
 `Client.sitioWeb`) and the interview, now one question at a time. Everything lands in `SeccionAdn.propuesta` / IA_PROPUESTA audiences and only counts once
-someone approves it. Their cost goes to `ConsumoIa` (`comun/consumoIa.ts`), which Control adds to the spend. **Where each text
+someone approves it. **Archetypes** (2026-12-03): «Cómo suena» has an optional `arquetipos` section — up to 3 of the 12 classic
+archetypes (`server/src/contrato/arquetipos.ts`, read by both sides) with weights that add up to 100, by order (50 · 30 · 20) or by
+percentage; weight 0 in completeness, so no brand's percentage moves. The director (tone, each angle's register) and the writer get them as «principal + de apoyo» with their
+weight, and when a brand chose them the voice fingerprint's guessed archetype is left out of the prompt. They nudge the copy but don't
+override a written voice that contradicts them (`verify:calidad -- --arquetipos`, LoBueno), so `choquesConLaVoz` (same contract file, a
+word list, no AI) flags the voice and style notes that pull against any archetype of weight ≥ 25: `aviso` on the Voz and Arquetipos cards
+and live in the selector. Their cost goes to `ConsumoIa` (`comun/consumoIa.ts`), which Control adds to the spend. **Where each text
 comes from** (phase 2): `src/myvoice/trazasDelAdn.ts` maps every hit and critic flag to its DNA section; `ResultadosPorPieza` shows
 «De dónde sale» (the sections that guided the writer, with their state) and each alert with its section, and «¿No suena a la
 marca?» (`POST /clients/:id/adn/mejora`, `proponerMejora`) has the AI propose that section corrected from the rejected text — again
